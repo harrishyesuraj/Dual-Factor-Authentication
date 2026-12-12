@@ -44,7 +44,11 @@ class FaceScreen extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(16),
                   child: ColoredBox(
                     color: Colors.black,
-                    child: camera.previewWidget(),
+                    child: camera.previewWidget(
+                      onRetry: flow.sessionId != null
+                          ? controller.retryFace
+                          : null,
+                    ),
                   ),
                 ),
               ),

@@ -125,7 +125,7 @@ class AuthFlowController extends StateNotifier<AuthFlowState> {
         prompt: CapturePlanConstants.frontPrompt,
       );
       try {
-        await camera.initialize(settings.cameraName);
+        await camera.initialize(settings.cameraName, owner: 'operator-flow');
       } on CameraFailure catch (e) {
         _fail(gen, AuthFlowStatus.error, e.message);
         return;

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -14,16 +16,12 @@ class FaceEnrollScreen extends ConsumerStatefulWidget {
 }
 
 class _FaceEnrollScreenState extends ConsumerState<FaceEnrollScreen> {
-  bool _disposedCamera = false;
-
   @override
   void dispose() {
-    if (!_disposedCamera) {
-      _disposedCamera = true;
-      // Fire-and-forget cleanup; the shared camera service is also
-      // disposed on settings save / logout.
-      ref.read(cameraServiceProvider).dispose();
-    }
+    // Guaranteed disposal on route pop; the enrollment controller
+    // also disposes in its finally block (shared service is
+    // idempotent and serialized).
+    unawaited(ref.read(cameraServiceProvider).dispose());
     super.dispose();
   }
 
@@ -53,7 +51,9 @@ class _FaceEnrollScreenState extends ConsumerState<FaceEnrollScreen> {
       }
     });
 
-    final preview = state.phase == EnrollmentPhase.idle
+    final preview = state.phase == EnrollmentPhase.idle ||
+            state.phase == EnrollmentPhase.done ||
+            state.phase == EnrollmentPhase.failed
         ? const AspectRatio(
             aspectRatio: 4 / 3,
             child: ColoredBox(

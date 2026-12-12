@@ -207,7 +207,7 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                       for (final f in const [
                         ('all', 'All'),
                         ('active', 'Active'),
-                        ('disabled', 'Disabled'),
+                        ('disabled', 'Inactive'),
                       ])
                         Padding(
                           padding: const EdgeInsets.only(right: 8),
@@ -236,9 +236,21 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                                     ? '?'
                                     : u.name[0].toUpperCase()),
                               ),
-                              title: Text(u.name),
+                              title: Row(
+                                children: [
+                                  Flexible(child: Text(u.name)),
+                                  if (u.isInactive) ...[
+                                    const SizedBox(width: 8),
+                                    const Chip(
+                                      key: Key('user-inactive-badge'),
+                                      avatar: Icon(Icons.block, size: 14),
+                                      label: Text('Inactive'),
+                                    ),
+                                  ],
+                                ],
+                              ),
                               subtitle: Text(
-                                  '${u.employeeId} • ${u.role} • ${u.status}'),
+                                  '${u.employeeId} • ${u.role} • ${u.isInactive ? 'Inactive' : 'Active'}'),
                               trailing: const Icon(Icons.chevron_right),
                               onTap: () =>
                                   context.push('/admin/users/${u.userId}'),

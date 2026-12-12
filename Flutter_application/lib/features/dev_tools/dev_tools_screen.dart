@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -37,6 +38,9 @@ class _DevToolsScreenState extends ConsumerState<DevToolsScreen> {
   @override
   void dispose() {
     _thumbnail = null;
+    // Guaranteed disposal on route pop (capture paths also dispose
+    // in their finally blocks; the shared service is idempotent).
+    unawaited(ref.read(cameraServiceProvider).dispose());
     super.dispose();
   }
 
@@ -64,7 +68,7 @@ class _DevToolsScreenState extends ConsumerState<DevToolsScreen> {
         await ref.read(settingsRepositoryProvider).load();
     setState(() => _status = 'Capturing...');
     try {
-      await camera.initialize(settings.cameraName);
+      await camera.initialize(settings.cameraName, owner: 'dev-tools');
       final raw = await camera.takePicture();
       final processed = await processFramesDefault(
         [raw],

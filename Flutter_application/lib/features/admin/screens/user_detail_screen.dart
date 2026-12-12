@@ -67,6 +67,23 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> {
     }
   }
 
+  /// Deactivate/Reactivate via PATCH {"status": "disabled"|"active"}
+  /// (the backend contract; there is no DELETE and no is_active field).
+  Future<void> _toggleUserActive(AdminUser user) async {
+    final deactivate = user.isActive;
+    final ok = await showConfirmDialog(
+      context,
+      title: deactivate ? 'Deactivate user?' : 'Reactivate user?',
+      message: deactivate
+          ? '${user.name} will no longer be able to sign in or pass '
+              'face/RFID verification until reactivated.'
+          : '${user.name} will be able to sign in and verify again.',
+      confirmLabel: deactivate ? 'Deactivate user' : 'Reactivate user',
+    );
+    if (!ok) return;
+    await _setUserStatus(user, deactivate ? 'disabled' : 'active');
+  }
+
   Future<void> _addCard() async {
     final uidController = TextEditingController();
     String? error;
@@ -146,6 +163,23 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> {
     }
   }
 
+  /// Revoke/Reactivate via PATCH {"status": "disabled"|"active"} on
+  /// the card UID. Revoked cards cannot be used for 2FA.
+  Future<void> _toggleCardActive(AdminCard card) async {
+    final revoke = card.isActive;
+    final ok = await showConfirmDialog(
+      context,
+      title: revoke ? 'Revoke card?' : 'Reactivate card?',
+      message: revoke
+          ? 'Card ${card.cardUid} will no longer work for RFID '
+              'verification until it is reactivated.'
+          : 'Card ${card.cardUid} will work for RFID verification again.',
+      confirmLabel: revoke ? 'Revoke card' : 'Reactivate card',
+    );
+    if (!ok) return;
+    await _setCardStatus(card, revoke ? 'disabled' : 'active');
+  }
+
   Future<void> _deleteFace() async {
     final ok = await showConfirmDialog(
       context,
@@ -172,6 +206,17 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> {
   @override
   Widget build(BuildContext context) {
     ref.watch(adminEpochProvider);
+    // Seed the name field from the loaded user (outside build data
+    // assignment, which would notify listeners during build).
+    ref.listen<AsyncValue<AdminUser>>(adminUserDetailProvider(widget.userId),
+        (_, next) {
+      next.whenData((user) {
+        if (!_nameLoaded) {
+          _nameLoaded = true;
+          _nameController.text = user.name;
+        }
+      });
+    });
     final userAsync = ref.watch(adminUserDetailProvider(widget.userId));
     final cardsAsync = ref.watch(adminUserCardsProvider(widget.userId));
     final faceAsync = ref.watch(adminFaceStatusProvider(widget.userId));
@@ -180,17 +225,26 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> {
       loading: () => const AdminLoadingView(),
       error: (e, _) => AdminErrorView(error: e, onRetry: _refreshAll),
       data: (user) {
-        if (!_nameLoaded) {
-          _nameController.text = user.name;
-          _nameLoaded = true;
-        }
         return ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            Text(user.employeeId,
-                style: Theme.of(context).textTheme.headlineSmall),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(user.employeeId,
+                      style: Theme.of(context).textTheme.headlineSmall),
+                ),
+                if (user.isInactive)
+                  const Chip(
+                    key: Key('user-inactive-badge'),
+                    avatar: Icon(Icons.block, size: 16),
+                    label: Text('Inactive'),
+                  ),
+              ],
+            ),
             const SizedBox(height: 4),
-            Text('Role: ${user.role} • Status: ${user.status}'),
+            Text(
+                'Role: ${user.role} • Status: ${user.isInactive ? 'Inactive (disabled)' : 'Active'}'),
             if (user.createdAt != null) Text('Created: ${user.createdAt}'),
             const SizedBox(height: 24),
             TextField(
@@ -208,13 +262,15 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> {
                 FilledButton(onPressed: () => _saveName(user), child: const Text('Save name')),
                 if (user.isActive)
                   OutlinedButton(
-                    onPressed: () => _setUserStatus(user, 'disabled'),
-                    child: const Text('Disable user'),
+                    key: const Key('deactivate-user-button'),
+                    onPressed: () => _toggleUserActive(user),
+                    child: const Text('Deactivate user'),
                   )
                 else
                   OutlinedButton(
-                    onPressed: () => _setUserStatus(user, 'active'),
-                    child: const Text('Enable user'),
+                    key: const Key('reactivate-user-button'),
+                    onPressed: () => _toggleUserActive(user),
+                    child: const Text('Reactivate user'),
                   ),
               ],
             ),
@@ -273,16 +329,26 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> {
                     for (final card in page.items)
                       Card(
                         child: ListTile(
-                          leading: const Icon(Icons.credit_card),
+                          leading: Icon(
+                            Icons.credit_card,
+                            color: card.isRevoked ? Colors.red : null,
+                          ),
                           title: Text(card.cardUid,
-                              style: const TextStyle(fontFamily: 'monospace')),
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                color: card.isRevoked ? Colors.red : null,
+                                decoration: card.isRevoked
+                                    ? TextDecoration.lineThrough
+                                    : null,
+                              )),
                           subtitle: Text(
-                              '${card.status}${card.createdAt != null ? ' • added ${card.createdAt}' : ''}'),
+                              '${card.isRevoked ? 'Revoked' : 'Active'}${card.createdAt != null ? ' • added ${card.createdAt}' : ''}'),
                           trailing: TextButton(
-                            onPressed: () => _setCardStatus(
-                                card, card.isActive ? 'disabled' : 'active'),
-                            child:
-                                Text(card.isActive ? 'Disable' : 'Enable'),
+                            key: Key(
+                                'card-toggle-${card.cardUid}'),
+                            onPressed: () => _toggleCardActive(card),
+                            child: Text(
+                                card.isActive ? 'Revoke' : 'Reactivate'),
                           ),
                         ),
                       ),

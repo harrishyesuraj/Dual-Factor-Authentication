@@ -73,6 +73,10 @@ class AdminUser {
   final String? createdAt;
   bool get isActive => status == 'active';
 
+  /// Deactivated accounts (backend status `disabled`) show an
+  /// Inactive badge and cannot sign in / verify.
+  bool get isInactive => !isActive;
+
   factory AdminUser.fromJson(Map<String, dynamic> j) => AdminUser(
         userId: _reqString(j, 'user_id'),
         employeeId: _reqString(j, 'employee_id'),
@@ -107,6 +111,9 @@ class AdminCard {
   final String status;
   final String? createdAt;
   bool get isActive => status == 'active';
+
+  /// Revoked cards (backend status `disabled`) cannot be used for 2FA.
+  bool get isRevoked => !isActive;
 
   factory AdminCard.fromJson(Map<String, dynamic> j) => AdminCard(
         cardId: _reqString(j, 'card_id'),

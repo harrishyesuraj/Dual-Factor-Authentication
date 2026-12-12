@@ -25,6 +25,21 @@ class FakeCameraService implements CameraService {
   int disposeCount = 0;
   CameraFailure? initializeError;
   Future<void> Function()? takePictureHook;
+  CameraLifecycleState _state = CameraLifecycleState.uninitialized;
+  String? _owner;
+
+  @override
+  CameraLifecycleState get lifecycleState => _state;
+
+  @override
+  bool get isPreviewReady => _state == CameraLifecycleState.ready;
+
+  @override
+  String? get initializationErrorMessage =>
+      _state == CameraLifecycleState.failed ? 'fake init failed' : null;
+
+  @override
+  String? get activeOwner => _owner;
 
   @override
   Future<List<CameraInfo>> listCameras() async => const [
@@ -33,16 +48,29 @@ class FakeCameraService implements CameraService {
       ];
 
   @override
-  Future<void> initialize(String? cameraName) async {
+  Future<void> initialize(String? cameraName, {String owner = 'app'}) async {
     initializeCount++;
-    if (initializeError != null) throw initializeError!;
+    _owner = owner;
+    if (initializeError != null) {
+      _state = CameraLifecycleState.failed;
+      throw initializeError!;
+    }
+    _state = CameraLifecycleState.ready;
   }
 
   @override
   bool get previewIsMirrored => mirrored;
 
   @override
-  Widget previewWidget() => const SizedBox(key: Key('fake-preview'));
+  Widget previewWidget({VoidCallback? onRetry}) {
+    if (_state == CameraLifecycleState.failed) {
+      return const SizedBox(key: Key('camera-error-message'));
+    }
+    if (!isPreviewReady) {
+      return const SizedBox(key: Key('camera-loading'));
+    }
+    return const SizedBox(key: Key('fake-preview'));
+  }
 
   @override
   Future<Uint8List> takePicture() async {
@@ -54,6 +82,8 @@ class FakeCameraService implements CameraService {
   @override
   Future<void> dispose() async {
     disposeCount++;
+    _state = CameraLifecycleState.uninitialized;
+    _owner = null;
   }
 }
 

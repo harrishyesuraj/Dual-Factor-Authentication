@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -88,7 +89,7 @@ class EnrollmentController extends StateNotifier<EnrollmentState> {
     final frames = <Uint8List>[];
     try {
       final (cameraName, flip) = await loadCameraSettings();
-      await camera.initialize(cameraName);
+      await camera.initialize(cameraName, owner: 'admin-enrollment');
       if (!_isCurrent(generation)) return;
 
       state = const EnrollmentState(phase: EnrollmentPhase.counting);
@@ -168,6 +169,9 @@ class EnrollmentController extends StateNotifier<EnrollmentState> {
       }
     } finally {
       frames.clear();
+      // Guaranteed disposal on success, failure, cancel-via-generation
+      // and exception alike: the shared camera LED must never stick.
+      await camera.dispose();
     }
   }
 
@@ -177,5 +181,13 @@ class EnrollmentController extends StateNotifier<EnrollmentState> {
   void reset() {
     _generation++;
     state = const EnrollmentState();
+    unawaited(camera.dispose());
+  }
+
+  @override
+  void dispose() {
+    _generation++;
+    unawaited(camera.dispose());
+    super.dispose();
   }
 }

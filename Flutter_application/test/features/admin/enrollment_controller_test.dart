@@ -113,7 +113,7 @@ void main() {
   });
 
   group('takePictureWithRetry', () {
-    test('succeeds after retries with 300ms delays', () async {
+    test('succeeds after retries with 200ms delays', () async {
       var attempts = 0;
       final delays = <Duration>[];
       final bytes = await takePictureWithRetry(
@@ -126,11 +126,11 @@ void main() {
       );
       expect(bytes, [9]);
       expect(attempts, 3);
-      expect(delays, everyElement(const Duration(milliseconds: 300)));
+      expect(delays, everyElement(const Duration(milliseconds: 200)));
       expect(delays, hasLength(2));
     });
 
-    test('exhaustion throws exact not-ready message after 5 attempts',
+    test('exhaustion throws exact not-ready message after 3 attempts',
         () async {
       var attempts = 0;
       await expectLater(
@@ -148,7 +148,7 @@ void main() {
           '(for example the Windows Camera app) and try again.',
         )),
       );
-      expect(attempts, 5);
+      expect(attempts, 3);
     });
   });
 }

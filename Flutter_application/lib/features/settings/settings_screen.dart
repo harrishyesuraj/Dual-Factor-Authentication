@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -76,7 +74,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await ref.read(settingsRepositoryProvider).save(settings);
     ref.read(apiClientProvider).baseUrl = settings.backendBaseUrl;
     ref.invalidate(appSettingsProvider);
-    unawaited(ref.read(cameraServiceProvider).dispose());
+    // Awaited: a saved camera change must fully release the old
+    // controller before anything can initialize a new one.
+    await ref.read(cameraServiceProvider).dispose();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Settings saved')),
