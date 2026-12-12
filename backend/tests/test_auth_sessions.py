@@ -10,7 +10,7 @@ from conftest import (
     touch_online,
 )
 from database.database import SessionLocal
-from services import face_engine, session_manager
+from services import session_manager
 
 
 def test_start_creates_pending_face(client, db, operator_user):
@@ -157,9 +157,13 @@ def test_dev_endpoint_404_when_disabled(client, db, operator_user):
     assert response.status_code == 404
 
 
-def test_face_engine_interface_not_implemented():
-    with pytest.raises(NotImplementedError):
-        face_engine.verify("USR_X", b"fake-image-bytes")
+def test_face_engine_unavailable_by_default():
+    from services.face_engine import FaceEngineUnavailable, UnavailableFaceEngine
+
+    engine = UnavailableFaceEngine()
+    assert engine.available is False
+    with pytest.raises(FaceEngineUnavailable):
+        engine.detect(None)
 
 
 def test_mark_face_verified_only_from_pending(client, db, operator_user):

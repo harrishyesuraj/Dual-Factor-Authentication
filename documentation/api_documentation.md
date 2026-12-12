@@ -69,6 +69,21 @@ chars or `APP_ENCRYPTION_KEY` is missing/not a valid Fernet key.
 | `NONCE_RETENTION_SECONDS` | no | `600` | Seen nonces purged after this |
 | `JWT_EXPIRE_MINUTES` | no | `60` | JWT lifetime |
 | `ENABLE_DEV_ENDPOINTS` | no | `false` | Enables `/api/dev/*` (dev only; startup logs a loud WARNING) |
+| `FACE_MATCH_THRESHOLD` | no | `0.45` | Cosine threshold vs stored template (calibrate; see `face_verification.md`) |
+| `FACE_CONSISTENCY_THRESHOLD` | no | `0.30` | Min pairwise cosine across submitted frames |
+| `FACE_DETECT_SCORE` | no | `0.9` | Min YuNet detection score |
+| `FACE_MIN_FACE_PX` | no | `120` | Min face box width (px) |
+| `FACE_MIN_SHARPNESS` | no | `60` | Min Laplacian variance of face crop |
+| `FACE_FRONT_MAX_YAW` | no | `0.12` | `|yaw|` at/below this counts as front |
+| `FACE_TURN_MIN_YAW` | no | `0.30` | Turned yaw magnitude required; must be `> FACE_FRONT_MAX_YAW` |
+| `FACE_CHALLENGE_TTL_SECONDS` | no | `30` | Liveness challenge lifetime |
+| `FACE_MAX_ATTEMPTS_PER_SESSION` | no | `3` | Counted verify failures before the session is denied |
+| `FACE_MAX_FAILS` | no | `5` | Counted failures (window) before per-user lockout |
+| `FACE_LOCKOUT_WINDOW_SECONDS` / `FACE_LOCKOUT_SECONDS` | no | `300` / `60` | Lockout counting window / duration |
+| `FACE_MAX_FRAME_BYTES` | no | `1500000` | Per-frame upload cap (413 over) |
+| `FACE_MAX_FRAMES` | no | `6` | Max frames per submit (min 3) |
+| `FACE_MAX_DIMENSION` | no | `1280` | Longest-side downscale after decode |
+| `LIVENESS_MODE` | no | `challenge` | `challenge` \| `off`; `off` requires `ENABLE_DEV_ENDPOINTS=true` |
 
 ## Session states
 
@@ -105,6 +120,11 @@ exactly one caller wins a race).
 | `POST /api/auth/start` | operator app | Create a `PENDING_FACE` attempt |
 | `GET /api/auth/{session_id}/status` | operator app | Poll session state |
 | `POST /api/auth/{session_id}/cancel` | operator app | Cancel an open session |
+| `POST /api/auth/{session_id}/face/challenge` | operator app | Issue liveness challenge (alias: `/api/face/challenge/{id}`) |
+| `POST /api/auth/{session_id}/face/verify` | operator app | Multipart face verify (alias: `/api/face/verify/{id}`) |
+| `POST /api/admin/users/{user_id}/face/enroll` | admin JWT | Enroll/replace face template (multipart) |
+| `GET /api/admin/users/{user_id}/face` | admin JWT | Enrollment status (no embedding returned) |
+| `DELETE /api/admin/users/{user_id}/face` | admin JWT | Delete enrollment |
 | `POST /api/dev/simulate-face-pass/{session_id}` | dev only | Test stand-in for a Phase 3 face pass (404 unless `ENABLE_DEV_ENDPOINTS=true`) |
 | `POST /api/admin/login` | employee + password | JWT (admin or operator) |
 | `POST/GET/PATCH /api/admin/users[...]` | admin JWT | Users (disable, never hard-delete) |
@@ -273,6 +293,62 @@ never a password/hash.
 (`limit` max 200, default 50; `result` ∈ `GRANTED|DENIED|SECURITY_EVENT`)
 returns `{items, total, limit, offset}`, newest first.
 
+## Face API (Phase 3)
+
+Full design, thresholds caveats and unverified-claims list:
+`documentation/face_verification.md`. Models must be fetched first
+(`python -m scripts.download_models`); if they are missing/mismatched
+every face endpoint returns `503 {"detail":"FACE_ENGINE_UNAVAILABLE"}`
+while the rest of the backend keeps working.
+
+### POST /api/auth/{session_id}/face/challenge
+
+Returns `{session_id, mode:"challenge", direction:"TURN_LEFT"|"TURN_RIGHT",
+expires_at, ttl_seconds}`. One active single-use challenge per session
+(re-issuing replaces it). With `LIVENESS_MODE=off` (dev only) returns
+`mode:"off"`, `direction:null`. Unknown session → 404; non-pending →
+409; locked-out user → 429 `FACE_LOCKED_OUT`.
+
+### POST /api/auth/{session_id}/face/verify
+
+Multipart with 3..`FACE_MAX_FRAMES` files in field `frames`
+(`frame`/`image` single-file fields are also accepted). JPEG/PNG only,
+each frame capped at `FACE_MAX_FRAME_BYTES` (413 over).
+
+A completed decision returns HTTP 200:
+
+```json
+{ "session_id": "AUTH_0123456789ABCDEF", "status": "FACE_VERIFIED",
+  "passed": true, "face_result": "PASSED", "reason": "",
+  "attempts_left": 3, "expires_at": "2026-01-01T12:00:45+00:00" }
+```
+
+Failure reasons: `NO_FACE_DETECTED`, `MULTIPLE_FACES`,
+`FACE_TOO_UNCERTAIN`, `FACE_TOO_SMALL`, `IMAGE_TOO_BLURRY`,
+`FACE_INCONSISTENT`, `FACE_NOT_FRONT`, `FACE_NOT_ENROLLED`,
+`FACE_NOT_RECOGNISED`, `LIVENESS_FAILED`, `CHALLENGE_NOT_FOUND`,
+`CHALLENGE_EXPIRED`. Exhausting `FACE_MAX_ATTEMPTS_PER_SESSION`
+counted failures denies the session. Success is the only path that
+calls `mark_face_verified()`.
+
+Yaw: `yaw_ratio = (nose_x - eye_mid_x) / inter_eye_distance` on the
+unmirrored image; positive = person's own LEFT.
+
+### Admin face enrollment
+
+- `POST /api/admin/users/{user_id}/face/enroll` (multipart `frames`,
+  all front-facing and consistent) → 201 `{user_id, enrolled,
+  created_at}`. Quality failures → 422 with the reason above;
+  same face as another user → 409 `DUPLICATE_FACE`. Re-enrolling
+  replaces the template (single transaction).
+- `GET /api/admin/users/{user_id}/face` → `{user_id, enrolled,
+  created_at}` — never an embedding or image.
+- `DELETE /api/admin/users/{user_id}/face` → `{user_id, enrolled:false,
+  deleted:bool}`.
+
+Templates are stored Fernet-encrypted in `face_templates`. Uploaded
+images/embeddings are never logged or written to disk.
+
 ## Error and reason codes
 
 HTTP errors (unsigned):
@@ -284,7 +360,8 @@ HTTP errors (unsigned):
 | 404 | Unknown session/user/card/device |
 | 409 | Nonce replay (device); `DEVICE_OFFLINE` (auth start); duplicate employee/card/device |
 | 422 | Malformed fields (patterns/validation), or `limit > 200` on logs |
-| 429 | Auth-start rate limit (10/min/IP) |
+| 429 | Auth-start rate limit (10/min/IP); `FACE_LOCKED_OUT` |
+| 503 | `FACE_ENGINE_UNAVAILABLE` — face models missing/mismatched (face endpoints only) |
 
 Signed device decisions: `GRANTED` (RFID only),
 `DENIED` with reason below, `IDLE` / `AWAITING_RFID` (heartbeat only).

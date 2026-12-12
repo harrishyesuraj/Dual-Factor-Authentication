@@ -24,3 +24,12 @@ def encrypt_secret(plaintext: str) -> str:
 
 def decrypt_secret(token: str) -> str:
     return _get_fernet().decrypt(token.encode("utf-8")).decode("utf-8")
+
+
+def encrypt_bytes(plaintext: bytes) -> bytes:
+    """Fernet-encrypt raw bytes (used for face embedding vectors)."""
+    return _get_fernet().encrypt(plaintext)
+
+
+def decrypt_bytes(token: bytes) -> bytes:
+    return _get_fernet().decrypt(bytes(token))
