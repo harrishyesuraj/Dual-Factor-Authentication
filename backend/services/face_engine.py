@@ -227,8 +227,13 @@ class OpenCVFaceEngine:
             values = [float(v) for v in row.reshape(-1)]
             if len(values) < 15:
                 continue
+            # YuNet row layout (15 values): indices 0-3 bbox (x, y, w, h),
+            # 4-13 the five landmark (x, y) pairs (right eye, left eye,
+            # nose tip, right mouth corner, left mouth corner), 14 score.
+            # Coordinates are in the input image's pixel space (the input
+            # size is set to the frame size above), so no rescaling.
             landmarks = tuple(
-                (values[5 + 2 * i], values[6 + 2 * i]) for i in range(5)
+                (values[4 + 2 * i], values[5 + 2 * i]) for i in range(5)
             )
             results.append(
                 DetectedFace(

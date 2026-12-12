@@ -13,6 +13,7 @@ from face_fakes import (
 )
 from services.face_engine import (
     DetectedFace,
+    OpenCVFaceEngine,
     cosine_similarity,
     decode_image,
     embedding_from_bytes,
@@ -73,6 +74,63 @@ def test_yaw_positive_is_turn_left():
     assert satisfies_turn(_face(180.0), "TURN_RIGHT")
     assert is_front(_face(240.0))
     assert not is_front(_face(300.0))
+
+
+class _StubDetector:
+    """Minimal FaceDetectorYN stand-in returning fixed YuNet rows."""
+
+    def __init__(self, rows):
+        self._rows = np.asarray(rows, dtype=np.float32)
+        self.input_size = None
+
+    def setInputSize(self, size):
+        self.input_size = size
+
+    def detect(self, image):
+        return 0, self._rows
+
+
+def test_yunet_row_landmarks_inside_box_and_centered_yaw_zero():
+    # Realistic 15-element YuNet row: [x, y, w, h, 5x landmark (x, y), score].
+    # Landmarks: right eye, left eye, nose tip, right mouth, left mouth.
+    frontal = [
+        100.0, 80.0, 200.0, 240.0,      # bbox
+        160.0, 170.0,                    # right eye
+        240.0, 170.0,                    # left eye
+        200.0, 220.0,                    # nose tip (centred: eye_mid_x=200)
+        170.0, 280.0,                    # right mouth corner
+        230.0, 280.0,                    # left mouth corner
+        0.97,                            # score
+    ]
+    # Same face turned: nose shifted +40px in image x -> yaw = 40/80 = 0.5.
+    turned = list(frontal)
+    turned[8] = 240.0
+    detector = _StubDetector([frontal, turned])
+    engine = OpenCVFaceEngine(detector, recognizer=None, detect_score=0.9)
+
+    image = np.zeros((480, 640, 3), dtype=np.uint8)
+    faces = engine.detect(image)
+
+    assert detector.input_size == (640, 480)
+    assert len(faces) == 2
+    face = faces[0]
+    assert face.box == (100.0, 80.0, 200.0, 240.0)
+    assert face.score == pytest.approx(0.97)
+    assert face.landmarks == (
+        (160.0, 170.0),
+        (240.0, 170.0),
+        (200.0, 220.0),
+        (170.0, 280.0),
+        (230.0, 280.0),
+    )
+    x, y, w, h = face.box
+    for lx, ly in face.landmarks:
+        assert x <= lx <= x + w
+        assert y <= ly <= y + h
+    assert yaw_ratio(face) == pytest.approx(0.0, abs=1e-6)
+    assert is_front(face)
+    assert yaw_ratio(faces[1]) == pytest.approx(0.5)
+    assert satisfies_turn(faces[1], "TURN_LEFT")
 
 
 def _process(frames):

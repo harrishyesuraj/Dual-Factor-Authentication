@@ -5,9 +5,20 @@ Usage (from backend/):
 
 Opens the webcam, detects a face per frame, draws the bounding box and
 landmarks, and labels the pose FRONT / TURN_LEFT / TURN_RIGHT from the
-yaw ratio ((nose_x - eye_mid_x) / inter-eye distance; positive is the
-person's own LEFT in an unmirrored image -- mirror the preview if your
-camera driver flips frames). Press q to quit.
+yaw ratio ((nose_x - eye_mid_x) / inter-eye distance). Press q to quit.
+
+Mirroring convention: this demo does NOT flip frames, and detection
+runs on the raw captured frame. ``cv2.VideoCapture``/``cv2.imshow``
+present the sensor image as-is, so you see yourself as another person
+facing you would: your own LEFT appears on the RIGHT side of the
+window. Labels are from the subject's perspective: positive yaw
+(nose toward the right side of the window) is the person's own LEFT
+(``TURN_LEFT``); nose toward the left side of the window is
+``TURN_RIGHT``. If your camera/driver/virtual-cam flips frames
+horizontally before capture, the yaw sign inverts and LEFT/RIGHT swap
+-- flip frames back (``cv2.flip(frame, 1)``) before detection to
+restore this convention (the backend makes the same unmirrored
+assumption for uploaded frames).
 
 NOTE: this demo has not been run against a real webcam in CI; verify
 the behaviour on your own hardware before relying on the thresholds.

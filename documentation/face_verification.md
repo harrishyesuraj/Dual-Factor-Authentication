@@ -94,6 +94,19 @@ So `TURN_LEFT` needs `yaw >= FACE_TURN_MIN_YAW` and `TURN_RIGHT` needs
 If your client mirrors selfie frames, mirror them back before upload
 or the directions will be swapped.
 
+**Mirroring convention (webcam/demo).** `tools/webcam_pose_demo.py`
+does not flip frames: detection runs on the raw `cv2.VideoCapture`
+frame and `cv2.imshow` shows it as-is, so the subject's own LEFT
+appears on the right side of the window (as when facing another
+person). Labels are always from the subject's perspective:
+`TURN_LEFT` = nose toward the right side of the (unmirrored) image,
+`TURN_RIGHT` = nose toward the left side. A horizontal flip applied
+*before* detection (`x -> width - x`) inverts the yaw sign and swaps
+the LEFT/RIGHT labels; flipping only a preview copy after detection
+does not affect labels. Some cameras/drivers/virtual-cams deliver
+already-flipped frames — flip those back before detection/upload.
+The backend itself assumes unmirrored uploaded frames.
+
 `LIVENESS_MODE=off` disables challenges entirely and is accepted only
 with `ENABLE_DEV_ENDPOINTS=true` (startup refuses otherwise and logs a
 loud warning). Dev only.
