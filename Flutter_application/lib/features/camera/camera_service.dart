@@ -43,6 +43,33 @@ abstract interface class CameraService {
   Future<void> dispose();
 }
 
+/// Exact failure message after capture retries are exhausted (e.g. the
+/// camera is held by another app on desktop).
+const cameraNotReadyMessage =
+    'The camera is not ready. Close other apps that use the camera '
+    '(for example the Windows Camera app) and try again.';
+
+/// Retries [attempt] up to 5 times, waiting [delay] between attempts.
+/// Throws [CameraFailure] with [cameraNotReadyMessage] when exhausted.
+/// Testable without a real camera via injected attempt/delay.
+Future<Uint8List> takePictureWithRetry(
+  Future<Uint8List> Function() attempt,
+  Future<void> Function(Duration) delay, {
+  int maxAttempts = 5,
+  Duration retryDelay = const Duration(milliseconds: 300),
+}) async {
+  for (var i = 0; i < maxAttempts; i++) {
+    try {
+      return await attempt();
+    } catch (_) {
+      if (i < maxAttempts - 1) {
+        await delay(retryDelay);
+      }
+    }
+  }
+  throw CameraFailure(cameraNotReadyMessage);
+}
+
 LensFacing _mapLens(CameraLensDirection d) => switch (d) {
       CameraLensDirection.front => LensFacing.front,
       CameraLensDirection.back => LensFacing.back,
@@ -50,6 +77,17 @@ LensFacing _mapLens(CameraLensDirection d) => switch (d) {
     };
 
 class CameraServiceImpl implements CameraService {
+  CameraServiceImpl({
+    Future<void> Function(Duration)? delay,
+    this.warmUpDelay = const Duration(milliseconds: 300),
+  }) : _delay = delay ?? Future<void>.delayed;
+
+  /// Warm-up wait after initialize(); the first frame in that window
+  /// is discarded because desktop cameras often return a `no_frame`
+  /// error / blank frame immediately after startup.
+  final Duration warmUpDelay;
+  final Future<void> Function(Duration) _delay;
+
   CameraController? _controller;
   List<CameraDescription> _descriptions = const [];
 
@@ -98,6 +136,15 @@ class CameraServiceImpl implements CameraService {
       throw CameraFailure(_messageFor(e));
     }
     _controller = controller;
+    // Desktop warm-up: wait, then discard one frame so the first real
+    // capture is not a startup `no_frame`. Best-effort: if the probe
+    // capture fails, takePicture()'s retry handles readiness.
+    try {
+      await _delay(warmUpDelay);
+      await _takePictureOnce();
+    } catch (_) {
+      // Ignore: real captures retry (see takePictureWithRetry).
+    }
   }
 
   @override
@@ -131,7 +178,12 @@ class CameraServiceImpl implements CameraService {
   }
 
   @override
-  Future<Uint8List> takePicture() async {
+  Future<Uint8List> takePicture() => takePictureWithRetry(
+        _takePictureOnce,
+        _delay,
+      );
+
+  Future<Uint8List> _takePictureOnce() async {
     final c = _controller;
     if (c == null || !c.value.isInitialized) {
       throw const CameraFailure('Camera is not ready. Please retry.');

@@ -1,12 +1,13 @@
-# App Overview (Phase 4A — Flutter operator app)
+# App Overview (Phase 4A operator app + Phase 4B admin)
 
 The Flutter app in `Flutter_application/` is the operator-facing half
 of the dual-factor system: employee ID → face verification (with a
 head-turn liveness challenge) → wait for the RFID scan at the ESP32
 reader → result. **The app can never switch the relay.** It only talks
 to the backend; the backend authorizes the ESP32, and the app displays
-the resulting status. There are no admin screens in this phase (Phase
-4B) and no on-device ML or face detection.
+the resulting status. Phase 4B adds admin screens (users/cards/face
+enrollment/devices/logs — see the Phase 4B section below). There is no
+on-device ML or face detection in either phase.
 
 ## Architecture
 
@@ -128,8 +129,10 @@ Desktop cameras come from `camera_desktop` 2.0.0 (just add it next to
 `camera` in pubspec — no other setup on Windows). Building Windows
 also needs Visual Studio with the "Desktop development with C++"
 workload and Windows Developer Mode enabled (symlink support for
-plugins). On this machine both were missing at Phase 4A time, so
-`flutter build windows --debug` could not complete (see final report).
+plugins). `flutter build windows --debug` succeeded on this machine
+in Phase 4B. `flutter build apk --debug` could not run in Phase 4B
+because no Android SDK is installed (`No Android SDK found`); install
+Android Studio / set `ANDROID_HOME` before building for Android.
 
 ### Android phone (real device)
 
@@ -166,9 +169,117 @@ the release manifest contains no cleartext opt-in.
   precisely because this is device-dependent. Use Developer tools.
 - Live integration against a real backend (tests use a fake HTTP
   adapter and fake repositories).
-- iOS and Linux builds (not attempted); Windows/Android builds on
-  this machine (toolchains missing — see report).
+- iOS and Linux builds (not attempted); Android build on this machine
+  (no Android SDK — see above). Windows debug build verified in 4B.
 - UX details on real devices (layout, readability, timing feel).
 - The backend must be reachable and the ESP32 online for a session to
   start; operators have no login token in this phase (employee ID
   only), matching the backend's current operator API.
+
+## Phase 4B — Admin features
+
+Entry point: **Admin** button on the Welcome screen → `/admin/login`.
+Admin UI lives in `lib/features/admin/` (`admin_models.dart`,
+`admin_api_client.dart`, `admin_session.dart`, `admin_providers.dart`,
+`enrollment_plan.dart`, `enrollment_controller.dart`,
+`admin_widgets.dart`, `card_uid.dart`, `screens/`). The app still
+never switches the relay and does no on-device face detection; admin
+screens only call the existing backend admin API.
+
+### Session and token handling (security-critical)
+
+- Login is `POST /api/admin/login {employee_id, password}`. An
+  **operator** login authenticates at the backend but is rejected by
+  the app with "Admin access required" and the token is **not stored**.
+- The admin token is kept **only in Riverpod memory**
+  (`AdminSessionController` state). It is set as an
+  `Authorization: Bearer <token>` header per request; it is never
+  written to SharedPreferences/files, never logged, and the password
+  field is cleared after every submit.
+- Any authenticated **401** clears the session (message: "Session
+  expired. Please log in again.") and bumps an epoch counter that
+  invalidates all admin data providers. Any **403** clears with
+  "Admin access required". Data providers return empty results while
+  logged out, without calling the API.
+- **Auto-logout:** if the app is backgrounded for more than 5 minutes
+  and then resumed, the session is cleared (same epoch invalidation).
+
+### Screens
+
+Routes (guarded; unauthenticated → `/admin/login`):
+`/admin/users`, `/admin/users/:userId`, `/admin/users/:userId/enroll`,
+`/admin/devices`, `/admin/logs`. The shell uses a `NavigationRail` at
+≥800 px wide and a bottom navigation bar below that, with a logout
+action.
+
+- **Users** — search (name/employee ID, filtered client-side over the
+  full list the backend returns), status filter chips, create user
+  (employee ID, name, role operator/admin dropdown, optional password
+  ≥8 chars), tap through to detail.
+- **User detail** — rename (sends only the changed `name`), enable /
+  disable user (`status` only), cards list, add card (UID normalized
+  by stripping whitespace/colons/dashes and uppercasing; must be
+  8/14/20 hex chars), enable/disable card (patched by card UID), face
+  enrollment status (enrolled + date — the backend returns **no**
+  template count), delete enrolled face (with confirmation).
+- **Devices** — create device returns the device secret **once**: it
+  is shown in a modal dialog with Copy + a "shown once / never shown
+  again" warning, held only in dialog-local state, and cleared on
+  dismiss. It is never stored in providers/models or logged, and list
+  responses never contain it (the `DeviceInfo` model has no secret
+  field). Rotating the secret (`POST .../rotate-secret`) uses the same
+  one-time dialog. Enable/disable via `PATCH` status; online state,
+  last seen, relay state and IP are displayed.
+- **Logs** — filters by user, device and result
+  (GRANTED/DENIED/SECURITY_EVENT), 50 entries per page with
+  previous/next and total count; tapping an entry opens a detail
+  sheet with all fields.
+
+Error mapping matches the backend contract: 409/404 plain-sentence
+details are shown verbatim, 422 (validation-array detail) becomes a
+generic "check the entered values" message, 401/403 map to the
+session messages above.
+
+### Face enrollment (admin)
+
+From User detail → **Enroll face**. Guidance shown before capture:
+bright even light (no backlight), whole head and shoulders centered,
+look straight at the camera, do not turn your head, no hats/sunglasses
+or hair covering the face. Flow (`enrollment_controller.dart`, all
+constants in `enrollment_plan.dart`): 3-2-1 countdown (1 s steps),
+then 5 front-only frames 700 ms apart, processed like operator frames
+(960 px cap, JPEG q85, flip setting honoured), uploaded as multipart
+field `frames` to `POST /api/admin/users/{id}/face/enroll`. Enrollment
+is **all-or-nothing**: the backend returns `201 {user_id, enrolled,
+created_at}` on success or a single HTTP error code (e.g. `422
+FACE_NOT_FRONT`, `409 DUPLICATE_FACE` → "This face is already enrolled
+for another user." — never naming the other user). There is no
+per-image rejected list in the backend contract. Frames live only in
+memory, are cleared after processing/upload, and are never saved or
+logged. After success the user-detail face status is re-fetched.
+
+### Phase 4B fixes included
+
+- **Settings dropdown overflow:** every dropdown (`isExpanded: true`,
+  incl. Settings camera picker, logs filters, role picker) so the
+  selected-value row cannot overflow a narrow (320 px) screen;
+  widget-tested at 320 px.
+- **Desktop camera `no_frame`:** `CameraServiceImpl.initialize()`
+  waits ~300 ms and discards one probe frame (best-effort); real
+  captures retry via `takePictureWithRetry` (5 attempts, 300 ms
+  apart). Exhaustion shows exactly: "The camera is not ready. Close
+  other apps that use the camera (for example the Windows Camera
+  app) and try again."
+
+### Verification (Phase 4B, this machine)
+
+`flutter analyze` — 0 issues. `flutter test` — 80 passed (incl. the
+new admin API/session/enrollment/card-UID/widget tests using fake
+HTTP adapters and a fake camera/clock). `flutter build windows
+--debug` — succeeded. `flutter build apk --debug` — blocked, no
+Android SDK installed.
+
+NOT verified in 4B: real-camera enrollment quality or a live backend
+end-to-end run; real faces (accuracy/thresholds, webcam pose demo
+against a real camera); liveness/spoof resistance with real cameras;
+Android/iOS/Linux builds; UX on real devices.

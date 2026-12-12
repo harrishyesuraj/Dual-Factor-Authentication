@@ -91,6 +91,11 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
               icon: const Icon(Icons.settings),
               label: const Text('Settings'),
             ),
+            TextButton.icon(
+              onPressed: () => context.push('/admin/login'),
+              icon: const Icon(Icons.admin_panel_settings),
+              label: const Text('Admin'),
+            ),
           ],
         ),
       ),

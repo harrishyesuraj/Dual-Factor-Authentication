@@ -136,6 +136,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String?>(
                   initialValue: _cameraName,
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Camera',
                     border: OutlineInputBorder(),
