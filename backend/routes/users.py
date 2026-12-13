@@ -70,18 +70,50 @@ def get_user(user_id: str, db: Session = Depends(get_db)) -> dict:
     return _user_dict(user)
 
 
+def _active_admin_count(db: Session) -> int:
+    return (
+        db.query(User)
+        .filter(User.role == "admin", User.status == "active")
+        .count()
+    )
+
+
 @router.patch("/users/{user_id}")
 def patch_user(
-    user_id: str, payload: UserPatchRequest, db: Session = Depends(get_db)
+    user_id: str,
+    payload: UserPatchRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin),
 ) -> dict:
     user = db.get(User, user_id)
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
         )
+    # Anti-lockout guards: an admin cannot disable/demote themselves,
+    # and the last active admin cannot be disabled/demoted by anyone.
+    removes_active_admin = (
+        user.role == "admin"
+        and user.status == "active"
+        and (payload.status == "disabled" or payload.role == "operator")
+    )
+    # LAST_ADMIN takes precedence: when the target is the sole active
+    # admin both guards apply, and reporting LAST_ADMIN keeps the
+    # guard reachable (a non-self actor is itself an active admin, so
+    # the count is otherwise always >= 2).
+    if removes_active_admin and _active_admin_count(db) <= 1:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="LAST_ADMIN"
+        )
+    if removes_active_admin and current_user.user_id == user.user_id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="CANNOT_DISABLE_SELF"
+        )
     if payload.name is not None:
         user.name = payload.name
     if payload.status is not None:
         user.status = payload.status
+    if payload.role is not None:
+        user.role = payload.role
     db.commit()
     return _user_dict(user)

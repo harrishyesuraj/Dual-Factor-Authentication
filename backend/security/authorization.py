@@ -74,7 +74,13 @@ def sign_response(
 
 
 # ---------------------------------------------------------------------------
-# Admin authorization: no token -> 401, non-admin/disabled token -> 403.
+# Admin authorization. The user row is re-loaded from the DB on every
+# request (get_current_user), so disabling/demoting/deleting an account
+# takes effect immediately, not at token expiry:
+#   no/invalid token or unknown user -> 401
+#   disabled account                 -> 401 (token no longer valid)
+#   admin-claim token whose DB role is no longer admin -> 401 (stale)
+#   genuine operator token           -> 403 (authenticated, not admin)
 # ---------------------------------------------------------------------------
 
 _bearer_scheme = HTTPBearer(auto_error=False)
@@ -103,8 +109,27 @@ def get_current_user(
     return user
 
 
-def require_admin(current_user: User = Depends(get_current_user)) -> User:
-    if current_user.role != "admin" or current_user.status != "active":
+def require_admin(
+    current_user: User = Depends(get_current_user),
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+) -> User:
+    if current_user.status != "active":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized"
+        )
+    if current_user.role != "admin":
+        token_role = None
+        if credentials is not None:
+            try:
+                token_role = decode_access_token(credentials.credentials).get("role")
+            except Exception:
+                token_role = None
+        if token_role == "admin":
+            # Token was issued to an admin who has since been demoted:
+            # the stale admin token is invalid, not merely forbidden.
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized"
+            )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden"
         )

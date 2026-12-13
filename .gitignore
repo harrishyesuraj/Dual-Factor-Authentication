@@ -46,3 +46,12 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Project hygiene (hardening pass): face photos / evaluation outputs
+# at the repo root only, plus Flutter app build output.
+/enroll_*.jpg
+/*.jpg
+/*.jpeg
+/faces/
+results.csv
+Flutter_application/build/

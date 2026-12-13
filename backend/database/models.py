@@ -99,7 +99,7 @@ class AccessLog(Base):
     card_uid = Column(String, nullable=True)
     face_result = Column(String, nullable=False)  # PASSED | FAILED | NOT_ATTEMPTED
     rfid_result = Column(String, nullable=False)  # PASSED | FAILED | NOT_ATTEMPTED
-    result = Column(String, nullable=False, index=True)  # GRANTED | DENIED | SECURITY_EVENT
+    result = Column(String, nullable=False, index=True)  # GRANTED | DENIED | SECURITY_EVENT | FACE_VERIFIED
     reason = Column(String, nullable=True)
     source_ip = Column(String, nullable=True)
 

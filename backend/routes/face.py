@@ -1,10 +1,7 @@
 """Operator face-verification endpoints (Phase 3).
 
-Primary paths:
   POST /api/auth/{session_id}/face/challenge
   POST /api/auth/{session_id}/face/verify   (multipart, field "frames")
-Aliases under /api/face/challenge/{session_id} and
-/api/face/verify/{session_id} point at the same handlers.
 
 A verification *decision* (pass or authentication failure) returns HTTP
 200 with a JSON body; protocol/session problems return 404/409/429 and
@@ -254,7 +251,6 @@ def _pending_attempt_or_409(db, session_id, now_dt) -> AuthAttempt:
 
 
 @router.post("/api/auth/{session_id}/face/challenge")
-@router.post("/api/face/challenge/{session_id}")
 def issue_challenge(
     session_id: str, request: Request, db: Session = Depends(get_db)
 ) -> dict:
@@ -294,7 +290,6 @@ def issue_challenge(
 
 
 @router.post("/api/auth/{session_id}/face/verify")
-@router.post("/api/face/verify/{session_id}")
 def verify_face(
     session_id: str,
     request: Request,
@@ -404,6 +399,20 @@ def verify_face(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="SESSION_NOT_PENDING"
         )
+    db.add(
+        AccessLog(
+            timestamp=now_dt,
+            user_id=attempt.user_id,
+            device_id=attempt.device_id,
+            session_id=attempt.session_id,
+            card_uid=None,
+            face_result="PASSED",
+            rfid_result="NOT_ATTEMPTED",
+            result="FACE_VERIFIED",
+            reason=None,
+            source_ip=source_ip,
+        )
+    )
     db.commit()
     return {
         "session_id": verified.session_id,

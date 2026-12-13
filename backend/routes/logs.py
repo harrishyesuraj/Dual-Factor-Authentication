@@ -36,7 +36,7 @@ def _log_dict(row: AccessLog) -> dict:
 def list_logs(
     user_id: str | None = None,
     device_id: str | None = None,
-    result: Literal["GRANTED", "DENIED", "SECURITY_EVENT"] | None = None,
+    result: Literal["GRANTED", "DENIED", "SECURITY_EVENT", "FACE_VERIFIED"] | None = None,
     reason: str | None = None,
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),

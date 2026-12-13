@@ -46,6 +46,9 @@ class UserCreateRequest(BaseModel):
 class UserPatchRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=128)
     status: Literal["active", "disabled"] | None = None
+    # Role changes are guarded in routes/users.py (self-lockout and
+    # last-active-admin protections return 409).
+    role: Literal["admin", "operator"] | None = None
 
 
 class CardCreateRequest(BaseModel):

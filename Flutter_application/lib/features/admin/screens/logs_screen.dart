@@ -9,6 +9,19 @@ import '../admin_widgets.dart';
 
 const logsPageSize = 50;
 
+/// Presentation for a log `result` value. Known values get a distinct
+/// icon/color; any unknown/future value renders generically (neutral
+/// icon, default color) with its raw text shown in the tile title.
+({IconData icon, Color? color}) logResultPresentation(String result) =>
+    switch (result) {
+      'GRANTED' => (icon: Icons.check_circle, color: Colors.green),
+      'FACE_VERIFIED' => (icon: Icons.face, color: Colors.blue),
+      'DENIED' => (icon: Icons.cancel, color: Colors.red),
+      'SECURITY_EVENT' =>
+        (icon: Icons.warning_amber, color: Colors.orange),
+      _ => (icon: Icons.help_outline, color: null),
+    };
+
 class LogsScreen extends ConsumerStatefulWidget {
   const LogsScreen({super.key});
   @override
@@ -153,6 +166,10 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
                     DropdownMenuItem(value: 'GRANTED', child: Text('GRANTED')),
                     DropdownMenuItem(value: 'DENIED', child: Text('DENIED')),
                     DropdownMenuItem(
+                      value: 'FACE_VERIFIED',
+                      child: Text('FACE_VERIFIED'),
+                    ),
+                    DropdownMenuItem(
                         value: 'SECURITY_EVENT',
                         child: Text('SECURITY_EVENT')),
                   ],
@@ -180,11 +197,11 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
                 itemCount: page.items.length,
                 itemBuilder: (context, i) {
                   final e = page.items[i];
-                  final granted = e.result == 'GRANTED';
+                  final presentation = logResultPresentation(e.result);
                   return ListTile(
                     leading: Icon(
-                      granted ? Icons.check_circle : Icons.cancel,
-                      color: granted ? Colors.green : Colors.red,
+                      presentation.icon,
+                      color: presentation.color,
                     ),
                     title: Text('${e.result}${e.reason != null ? ' — ${e.reason}' : ''}'),
                     subtitle: Text([

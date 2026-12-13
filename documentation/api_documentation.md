@@ -120,8 +120,8 @@ exactly one caller wins a race).
 | `POST /api/auth/start` | operator app | Create a `PENDING_FACE` attempt |
 | `GET /api/auth/{session_id}/status` | operator app | Poll session state |
 | `POST /api/auth/{session_id}/cancel` | operator app | Cancel an open session |
-| `POST /api/auth/{session_id}/face/challenge` | operator app | Issue liveness challenge (alias: `/api/face/challenge/{id}`) |
-| `POST /api/auth/{session_id}/face/verify` | operator app | Multipart face verify (alias: `/api/face/verify/{id}`) |
+| `POST /api/auth/{session_id}/face/challenge` | operator app | Issue liveness challenge |
+| `POST /api/auth/{session_id}/face/verify` | operator app | Multipart face verify |
 | `POST /api/admin/users/{user_id}/face/enroll` | admin JWT | Enroll/replace face template (multipart) |
 | `GET /api/admin/users/{user_id}/face` | admin JWT | Enrollment status (no embedding returned) |
 | `DELETE /api/admin/users/{user_id}/face` | admin JWT | Delete enrollment |
@@ -290,7 +290,9 @@ never a password/hash.
 ### Logs
 
 `GET /api/admin/logs?user_id=&device_id=&result=&reason=&limit=&offset=`
-(`limit` max 200, default 50; `result` ∈ `GRANTED|DENIED|SECURITY_EVENT`)
+(`limit` max 200, default 50; `result` ∈ `GRANTED|DENIED|SECURITY_EVENT|FACE_VERIFIED`;
+`FACE_VERIFIED` rows are written on successful face verification with
+`face_result=PASSED`, `rfid_result=NOT_ATTEMPTED`)
 returns `{items, total, limit, offset}`, newest first.
 
 ## Face API (Phase 3)

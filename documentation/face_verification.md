@@ -38,9 +38,6 @@ endpoints return `503 {"detail":"FACE_ENGINE_UNAVAILABLE"}`.
 | `GET /api/admin/users/{user_id}/face` | admin JWT | Enrollment status (never any embedding) |
 | `DELETE /api/admin/users/{user_id}/face` | admin JWT | Delete enrollment |
 
-(`/api/face/challenge/{session_id}` and `/api/face/verify/{session_id}`
-are aliases for the operator endpoints.)
-
 Verify decision body (HTTP 200): `{session_id, status, passed,
 face_result, reason, attempts_left, expires_at}`. Protocol problems
 return 404 (unknown session), 409 (`SESSION_NOT_PENDING` /

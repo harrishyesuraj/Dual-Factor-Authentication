@@ -1,8 +1,8 @@
 """Operator/app session API (prefix /api/auth).
 
-Face verification itself is Phase 3; in Phase 2 sessions are moved to
-FACE_VERIFIED only via session_manager.mark_face_verified() (the dev
-endpoint calls it in tests/development when enabled).
+Creating a session moves it to PENDING_FACE. Face verification lives
+in routes/face.py and is the only path that moves a session to
+FACE_VERIFIED, via session_manager.mark_face_verified().
 """
 
 from datetime import timedelta
@@ -18,6 +18,7 @@ from services import clock, device_manager, session_manager
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 _RATE_LIMIT_PER_MINUTE = 10
+_MAX_RATE_LIMIT_KEYS = 1000
 _start_timestamps: dict[str, list] = {}
 
 
@@ -25,7 +26,25 @@ def reset_start_rate_limits() -> None:
     _start_timestamps.clear()
 
 
+def _prune_start_rate_limits(now_dt) -> None:
+    """Expire old entries and cap the number of tracked IPs so the
+    in-memory map cannot grow without limit."""
+    cutoff = now_dt - timedelta(seconds=60)
+    for key in list(_start_timestamps):
+        stamps = [t for t in _start_timestamps[key] if t > cutoff]
+        if stamps:
+            _start_timestamps[key] = stamps
+        else:
+            del _start_timestamps[key]
+    while len(_start_timestamps) > _MAX_RATE_LIMIT_KEYS:
+        oldest_key = min(
+            _start_timestamps, key=lambda k: max(_start_timestamps[k])
+        )
+        del _start_timestamps[oldest_key]
+
+
 def _rate_limit_allows(source_ip: str | None, now_dt) -> bool:
+    _prune_start_rate_limits(now_dt)
     key = source_ip or "unknown"
     cutoff = now_dt - timedelta(seconds=60)
     stamps = [t for t in _start_timestamps.get(key, []) if t > cutoff]
@@ -34,6 +53,8 @@ def _rate_limit_allows(source_ip: str | None, now_dt) -> bool:
         return False
     stamps.append(now_dt)
     _start_timestamps[key] = stamps
+    # Prune again after inserting so the cap holds exactly.
+    _prune_start_rate_limits(now_dt)
     return True
 
 
