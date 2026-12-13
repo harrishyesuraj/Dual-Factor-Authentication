@@ -16,6 +16,90 @@ void main() {
       expect(CameraServiceImpl().warmUpDelay,
           const Duration(milliseconds: 500));
     });
+
+    test('initialization timeout is 5 seconds', () {
+      expect(cameraInitializeTimeout, const Duration(seconds: 5));
+      expect(cameraInitializeTimeoutMessage, contains('too long'));
+    });
+  });
+
+  group('camera selection (virtual camera deprioritization)', () {
+    const virtualCam = CameraDescription(
+      name: r'\\?\root\vcamdevapi#{65e8773d-8acc-4f93-b3e}s',
+      lensDirection: CameraLensDirection.external,
+      sensorOrientation: 0,
+    );
+    const windowsVirtualCam = CameraDescription(
+      name: 'Windows Virtual Camera',
+      lensDirection: CameraLensDirection.front,
+      sensorOrientation: 0,
+    );
+    const usbCam = CameraDescription(
+      name: r'USB Camera (vid_046d&pid_0825&mi_00)',
+      lensDirection: CameraLensDirection.front,
+      sensorOrientation: 0,
+    );
+    const integratedCam = CameraDescription(
+      name: 'Integrated Webcam',
+      lensDirection: CameraLensDirection.front,
+      sensorOrientation: 0,
+    );
+
+    test('detects virtual and physical-USB cameras', () {
+      expect(isVirtualCameraDescription(virtualCam), isTrue);
+      expect(isVirtualCameraDescription(windowsVirtualCam), isTrue);
+      expect(isVirtualCameraDescription(usbCam), isFalse);
+      expect(isPhysicalUsbCameraDescription(usbCam), isTrue);
+      expect(isPhysicalUsbCameraDescription(integratedCam), isFalse);
+    });
+
+    test('prioritize puts physical USB first and virtual last, drops none',
+        () {
+      final ordered = prioritizeCameraDescriptions(
+          [virtualCam, windowsVirtualCam, integratedCam, usbCam]);
+      expect(ordered, [usbCam, integratedCam, virtualCam, windowsVirtualCam]);
+    });
+
+    test('select with no name prefers physical front over virtual front',
+        () {
+      expect(
+        selectCameraDescription([windowsVirtualCam, usbCam], null),
+        usbCam,
+      );
+      expect(
+        selectCameraDescription([virtualCam, integratedCam], null),
+        integratedCam,
+      );
+    });
+
+    test('select falls back to virtual when it is the only camera', () {
+      expect(selectCameraDescription([virtualCam], null), virtualCam);
+    });
+
+    test('explicit camera name always wins, even if virtual', () {
+      expect(
+        selectCameraDescription([usbCam, windowsVirtualCam],
+            windowsVirtualCam.name),
+        windowsVirtualCam,
+      );
+    });
+  });
+
+  group('probe-free initialize failure handling', () {
+    test('failed initialize transitions to failed and releases mutex',
+        () async {
+      // No camera plugin is registered in the test environment, so
+      // availableCameras() throws and initialize must fail cleanly:
+      // state=failed (Retry UI instead of infinite spinner) and the
+      // mutex released (a second call also completes, not hangs).
+      final service = CameraServiceImpl(delay: (_) async {});
+      await expectLater(service.initialize(null), throwsA(anything));
+      expect(service.lifecycleState, CameraLifecycleState.failed);
+      expect(service.isPreviewReady, isFalse);
+      expect(service.initializationErrorMessage, isNotNull);
+      await expectLater(service.initialize(null), throwsA(anything));
+      expect(service.lifecycleState, CameraLifecycleState.failed);
+    });
   });
 
   group('AsyncMutex serialization', () {

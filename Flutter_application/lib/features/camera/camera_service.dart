@@ -31,9 +31,22 @@ enum CameraLifecycleState {
   disposing,
 }
 
-/// Sensor warm-up wait right after `controller.initialize()` before
-/// the first capture/probe frame (cold-start UVC webcams).
+/// Sensor warm-up wait right after `controller.initialize()` so
+/// auto-exposure stabilizes before the preview is shown. NOTE: no
+/// frame is captured during initialize (calling `takePicture()` on
+/// Windows/camera_desktop during stream startup hangs or throws
+/// `no_frame`); real captures happen later via [takePicture].
 const cameraWarmUpDelay = Duration(milliseconds: 500);
+
+/// Upper bound for `controller.initialize()`: a stalled Windows UVC
+/// driver must transition to failed (with Retry) instead of leaving
+/// an infinite loading spinner.
+const cameraInitializeTimeout = Duration(seconds: 5);
+
+/// Failure message when camera initialization times out.
+const cameraInitializeTimeoutMessage =
+    'The camera took too long to start. Close other apps using the '
+    'camera, then tap Retry.';
 
 /// Delay between capture retries when a frame fails (e.g. `no_frame`).
 const cameraCaptureRetryDelay = Duration(milliseconds: 200);
@@ -63,8 +76,8 @@ abstract interface class CameraService {
   /// Current lifecycle state of the shared camera.
   CameraLifecycleState get lifecycleState;
 
-  /// True only once the preview controller is initialized AND the
-  /// first (warm-up/probe) frame has been captured successfully.
+  /// True once the preview controller is initialized and the
+  /// post-init warm-up has elapsed (no probe frame is required).
   bool get isPreviewReady;
 
   /// Initialization failure message when [lifecycleState] is failed.
@@ -150,6 +163,61 @@ LensFacing _mapLens(CameraLensDirection d) => switch (d) {
       CameraLensDirection.external => LensFacing.external,
     };
 
+/// True for software/virtual cameras (Windows Virtual Camera /
+/// vcamdevapi) that can stall or return `no_frame` on Windows.
+bool isVirtualCameraDescription(CameraDescription description) {
+  final name = description.name.toLowerCase();
+  return name.contains('vcamdevapi') ||
+      name.contains('windows virtual camera') ||
+      name.contains('virtual camera');
+}
+
+/// True for physical USB cameras, whose device paths/names contain
+/// `vid_` (USB vendor id) or `usb camera`.
+bool isPhysicalUsbCameraDescription(CameraDescription description) {
+  final name = description.name.toLowerCase();
+  return name.contains('vid_') || name.contains('usb camera');
+}
+
+/// Stable partition: physical USB cameras first, then other physical
+/// cameras, virtual cameras last. Nothing is dropped, so a system
+/// with only a virtual camera still works.
+List<CameraDescription> prioritizeCameraDescriptions(
+    List<CameraDescription> cameras) {
+  final usb = <CameraDescription>[];
+  final otherPhysical = <CameraDescription>[];
+  final virtual = <CameraDescription>[];
+  for (final camera in cameras) {
+    if (isVirtualCameraDescription(camera)) {
+      virtual.add(camera);
+    } else if (isPhysicalUsbCameraDescription(camera)) {
+      usb.add(camera);
+    } else {
+      otherPhysical.add(camera);
+    }
+  }
+  return [...usb, ...otherPhysical, ...virtual];
+}
+
+/// Picks the camera to open: an explicit [cameraName] always wins;
+/// otherwise the first front camera in physical-first order, else
+/// the first physical camera, else the first enumerated camera.
+CameraDescription selectCameraDescription(
+  List<CameraDescription> cameras,
+  String? cameraName,
+) {
+  if (cameraName != null) {
+    for (final camera in cameras) {
+      if (camera.name == cameraName) return camera;
+    }
+  }
+  final ordered = prioritizeCameraDescriptions(cameras);
+  for (final camera in ordered) {
+    if (camera.lensDirection == CameraLensDirection.front) return camera;
+  }
+  return ordered.first;
+}
+
 /// Centralized camera manager/owner for the whole app.
 ///
 /// Serializes every lifecycle operation through [_mutex] and keeps at
@@ -164,9 +232,10 @@ class CameraServiceImpl implements CameraService {
     this.warmUpDelay = cameraWarmUpDelay,
   }) : _delay = delay ?? Future<void>.delayed;
 
-  /// Warm-up wait after initialize(); then one probe frame is
-  /// captured (with retry) and discarded so the first real capture
-  /// is not a startup `no_frame` and the preview is not black.
+  /// Warm-up wait after initialize() while the sensor auto-exposure
+  /// stabilizes. No frame is captured here: on Windows
+  /// (camera_desktop) `takePicture()` during stream startup hangs
+  /// or throws `no_frame`, and the preview works without it.
   final Duration warmUpDelay;
   final Future<void> Function(Duration) _delay;
 
@@ -194,7 +263,10 @@ class CameraServiceImpl implements CameraService {
   @override
   Future<List<CameraInfo>> listCameras() async {
     try {
-      _descriptions = await availableCameras();
+      // Physical USB cameras first; virtual cameras deprioritized
+      // (kept last, never dropped) so auto-selection avoids them.
+      _descriptions =
+          prioritizeCameraDescriptions(await availableCameras());
     } on CameraException catch (e) {
       throw CameraFailure(_messageFor(e));
     }
@@ -235,41 +307,31 @@ class CameraServiceImpl implements CameraService {
         throw const CameraFailure(
             'No camera found on this device. Connect a camera or check Settings.');
       }
-      CameraDescription? selected;
-      if (cameraName != null) {
-        for (final d in _descriptions) {
-          if (d.name == cameraName) selected = d;
-        }
-      }
-      selected ??= _descriptions.firstWhere(
-        (d) => d.lensDirection == CameraLensDirection.front,
-        orElse: () => _descriptions.first,
-      );
-      final controller = CameraController(
-        selected,
-        ResolutionPreset.high,
-        enableAudio: false,
-      );
+      var selected = selectCameraDescription(_descriptions, cameraName);
+      CameraController controller;
       try {
-        await controller.initialize();
-      } on CameraException catch (e) {
-        await controller.dispose();
-        throw CameraFailure(_messageFor(e));
+        controller = await _openController(selected);
+      } catch (e) {
+        // Windows fallback: if opening the selected camera fails and
+        // it is not already index 0 of the enumerated list, retry
+        // once with cameras.first (index 0).
+        final first = _descriptions.first;
+        final isWindows =
+            defaultTargetPlatform == TargetPlatform.windows;
+        if (!isWindows || selected.name == first.name) rethrow;
+        selected = first;
+        controller = await _openController(selected);
       }
       _controller = controller;
       _activeCameraName = selected.name;
+      // Sensor warm-up only: wait for auto-exposure, then mark ready
+      // and return. Deliberately NO takePicture() probe here — on
+      // Windows/camera_desktop that hangs or throws `no_frame`
+      // during stream startup; the preview works without it and
+      // real captures retry later via takePictureWithRetry.
+      await _delay(warmUpDelay);
+      _previewReady = true;
       _state = CameraLifecycleState.ready;
-      // Sensor warm-up: wait, then capture (and discard) a probe
-      // frame with retry so cold-start `no_frame`/black preview
-      // cannot fail the first real capture. Best-effort: if the
-      // probe still fails, real captures retry the same way.
-      try {
-        await _delay(warmUpDelay);
-        await takePictureWithRetry(_takePictureOnce, _delay);
-        _previewReady = true;
-      } catch (_) {
-        _previewReady = false;
-      }
     } catch (e) {
       _state = CameraLifecycleState.failed;
       _initErrorMessage = e is CameraFailure ? e.message : e.toString();
@@ -277,6 +339,38 @@ class CameraServiceImpl implements CameraService {
       _activeCameraName = null;
       _previewReady = false;
       rethrow;
+    }
+  }
+
+  /// Opens one camera with the initialization timeout. On timeout
+  /// or [CameraException] the half-open controller is disposed
+  /// (best-effort) and a [CameraFailure] is thrown; the outer catch
+  /// transitions to failed state and the mutex is released, so the
+  /// UI shows the error/Retry state instead of spinning forever.
+  Future<CameraController> _openController(CameraDescription description) async {
+    final controller = CameraController(
+      description,
+      ResolutionPreset.high,
+      enableAudio: false,
+    );
+    try {
+      await controller.initialize().timeout(cameraInitializeTimeout);
+      return controller;
+    } on TimeoutException {
+      await _safeDispose(controller);
+      throw const CameraFailure(cameraInitializeTimeoutMessage);
+    } on CameraException catch (e) {
+      await _safeDispose(controller);
+      throw CameraFailure(_messageFor(e));
+    }
+  }
+
+  Future<void> _safeDispose(CameraController controller) async {
+    try {
+      await controller.dispose();
+    } catch (_) {
+      // Best effort: a timed-out/stalled driver may refuse disposal;
+      // never mask the original initialization failure.
     }
   }
 
@@ -322,8 +416,8 @@ class CameraServiceImpl implements CameraService {
       );
     }
     final c = _controller;
-    // Never render a black preview box: spinner until the controller
-    // is initialized AND the first warm-up frame has arrived.
+    // Never render a black preview box: spinner while initializing
+    // (incl. the post-init warm-up wait) or when not initialized.
     if (c == null || !c.value.isInitialized || !_previewReady) {
       return const ColoredBox(
         color: Colors.black,
