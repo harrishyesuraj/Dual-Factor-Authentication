@@ -1,5 +1,11 @@
 # Dual-Factor Authentication (RFID + Face)
 
+> Working prototype. Not production-ready. Not safe to connect to
+> machinery or mains loads without the steps listed under "Required
+> before real use" in
+> [`documentation/security_status.md`](documentation/security_status.md)
+> (see also [`documentation/known_issues.md`](documentation/known_issues.md)).
+
 A local dual-factor access-control prototype: an operator enters an
 employee ID in a Flutter app, passes **face verification with a
 head-turn liveness challenge** (backend-side OpenCV YuNet + SFace),
