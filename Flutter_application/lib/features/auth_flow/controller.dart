@@ -41,8 +41,9 @@ class AuthFlowController extends StateNotifier<AuthFlowState> {
 
   Timer? _pollTimer;
   int _generation = 0;
+  bool _disposed = false;
 
-  bool _stale(int gen) => gen != _generation;
+  bool _stale(int gen) => gen != _generation || _disposed;
 
   Future<void> start(String employeeId, String deviceId) async {
     final gen = ++_generation;
@@ -236,12 +237,15 @@ class AuthFlowController extends StateNotifier<AuthFlowState> {
   }
 
   Future<void> pollOnce() async {
+    if (_disposed) return;
     final sessionId = state.sessionId;
     if (sessionId == null) return;
+    final gen = _generation;
     final AuthStatus status;
     try {
       status = await repository.status(sessionId);
     } on HttpFailure catch (e) {
+      if (_stale(gen) || _disposed) return;
       if (e.statusCode == 404) {
         _stopPolling();
         state = state.copyWith(
@@ -253,6 +257,7 @@ class AuthFlowController extends StateNotifier<AuthFlowState> {
     } on Failure {
       return; // keep waiting; a later poll re-syncs
     }
+    if (_stale(gen) || _disposed) return;
     switch (status.status) {
       case 'GRANTED':
         _stopPolling();
@@ -298,6 +303,7 @@ class AuthFlowController extends StateNotifier<AuthFlowState> {
   }
 
   void reset() {
+    if (_disposed) return;
     _generation++;
     _stopPolling();
     state = const AuthFlowState();
@@ -306,6 +312,7 @@ class AuthFlowController extends StateNotifier<AuthFlowState> {
 
   @override
   void dispose() {
+    _disposed = true;
     _generation++;
     _stopPolling();
     unawaited(camera.dispose());
