@@ -288,7 +288,27 @@ class FaceEnrollResult {
       );
 }
 
-class FaceDeleteResult {
+class CardCapture {
+  const CardCapture({
+    required this.captureId,
+    required this.status,
+    required this.secondsLeft,
+    this.cardUid,
+    this.alreadyRegistered = false,
+  });
+  final String captureId;
+  final String status;
+  final int secondsLeft;
+  final String? cardUid;
+  final bool alreadyRegistered;
+  factory CardCapture.fromJson(Map<String, dynamic> j) => CardCapture(
+        captureId: _reqString(j, 'capture_id'),
+        status: _reqString(j, 'status'),
+        secondsLeft: _reqInt(j, 'seconds_left'),
+        cardUid: _optString(j, 'card_uid'),
+        alreadyRegistered: j['already_registered'] == true,
+      );
+}
   const FaceDeleteResult({
     required this.userId,
     required this.enrolled,

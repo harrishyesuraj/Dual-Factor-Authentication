@@ -259,6 +259,38 @@ class AdminApiClient {
         IssuedSecret.fromRotateJson,
       );
 
+  Future<CardCapture> startCardCapture(String deviceId) => _call(
+        () => _dio.post<dynamic>(
+          _url('/api/admin/devices/$deviceId/card-capture'),
+          options: _authOptions(),
+          data: <String, dynamic>{},
+        ),
+        CardCapture.fromJson,
+      );
+
+  Future<CardCapture> getCardCapture(String captureId) => _call(
+        () => _dio.get<dynamic>(
+          _url('/api/admin/card-capture/$captureId'),
+          options: _authOptions(),
+        ),
+        CardCapture.fromJson,
+      );
+
+  Future<void> cancelCardCapture(String captureId) async {
+    await _dio.post<dynamic>(
+      _url('/api/admin/card-capture/$captureId/cancel'),
+      options: _authOptions(),
+      data: <String, dynamic>{},
+    );
+  }
+        () => _dio.post<dynamic>(
+          _url('/api/admin/devices/$deviceId/rotate-secret'),
+          options: _authOptions(),
+          data: <String, dynamic>{},
+        ),
+        IssuedSecret.fromRotateJson,
+      );
+
   // ---- logs ---------------------------------------------------------
 
   Future<LogPage> listLogs({

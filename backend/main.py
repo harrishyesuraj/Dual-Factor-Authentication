@@ -10,6 +10,7 @@ from database.database import init_db
 from routes import (
     admin_auth,
     authentication,
+    card_capture,
     cards,
     device_api,
     devices,
@@ -54,6 +55,7 @@ app.include_router(admin_auth.router)
 app.include_router(users.router)
 app.include_router(face_admin.router)
 app.include_router(cards.router)
+app.include_router(card_capture.router)
 app.include_router(devices.router)
 app.include_router(logs.router)
 

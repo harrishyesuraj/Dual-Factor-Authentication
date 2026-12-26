@@ -50,7 +50,7 @@ class Settings(BaseSettings):
     face_max_frames: int = 6
     face_max_dimension: int = 1280
     liveness_mode: Literal["challenge", "off"] = "challenge"
-
+    card_capture_ttl_seconds: int = 30
     @field_validator("jwt_secret")
     @classmethod
     def _jwt_secret_long_enough(cls, value: str) -> str:
@@ -103,6 +103,8 @@ class Settings(BaseSettings):
             raise ValueError("FACE_MAX_FRAMES must be >= 3")
         if self.face_max_dimension < 1:
             raise ValueError("FACE_MAX_DIMENSION must be >= 1")
+        if self.card_capture_ttl_seconds < 10 or self.card_capture_ttl_seconds > 120:
+            raise ValueError("CARD_CAPTURE_TTL_SECONDS must be in [10, 120]")
         if self.liveness_mode == "off" and not self.enable_dev_endpoints:
             raise ValueError(
                 "LIVENESS_MODE=off requires ENABLE_DEV_ENDPOINTS=true"

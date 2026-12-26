@@ -27,6 +27,7 @@ from database.models import (
 from schemas import DeviceHeartbeatRequest, DeviceRfidRequest
 from security.authorization import sign_response, verify_mac
 from services import clock, device_manager, lockout, session_manager
+from services import card_capture
 
 logger = logging.getLogger(__name__)
 
@@ -265,6 +266,38 @@ def rfid_scan(
         )
         if verified_attempt is not None or just_expired:
             face_result = "PASSED"
+
+        # Card-capture hook
+        _cap = card_capture.capture_store.find_waiting_for_device(
+            payload.device_id, now_dt
+        )
+        if _cap is not None:
+            _already = (
+                db.query(Card)
+                .filter(Card.card_uid == payload.card_uid.upper())
+                .first()
+                is not None
+            )
+            _captured = card_capture.capture_store.capture(
+                _cap.capture_id, payload.card_uid.upper(), _already, now_dt
+            )
+            if _captured is not None:
+                _write_access_log(
+                    db,
+                    user_id=None,
+                    device_id=payload.device_id,
+                    session_id=None,
+                    card_uid=payload.card_uid.upper(),
+                    face_result="NOT_ATTEMPTED",
+                    rfid_result="NOT_ATTEMPTED",
+                    result="SECURITY_EVENT",
+                    reason="CARD_CAPTURE",
+                    source_ip=source_ip,
+                )
+                return sign_response(
+                    secret, payload.device_id, payload.nonce,
+                    "DENIED", "CARD_CAPTURED", "", 0,
+                )
 
         if lockout.is_locked_out(db, payload.device_id, now_dt):
             # 1. Lockout active for this device.
