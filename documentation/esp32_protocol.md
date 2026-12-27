@@ -117,6 +117,7 @@ LCD line 2 is max 16 chars; the firmware maps reason codes as follows:
 | `UNKNOWN_CARD` | `Unknown card` |
 | `CARD_USER_MISMATCH` | `Wrong card` |
 | `CARD_DISABLED` | `Card disabled` |
+| `CARD_CAPTURED` | `Capturing` |
 | `LOCKED_OUT` | `Locked out` |
 | `SERVER_ERROR` | `Server error` |
 | anything else (incl. empty) | `Denied` |

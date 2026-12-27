@@ -82,6 +82,14 @@ photos or a video of the enrolled person.
    the board can read it and then impersonate the device. Each
    device should have its own secret. Reduce: enable flash
    encryption + secure boot; unique secret per device.
+10. **Tap during an open admin capture window is swallowed — DESIGN
+    LIMIT.** A scan during a 30 s admin-initiated capture window is
+    consumed by the enrollment flow instead of being evaluated
+    normally (DENIED / `CARD_CAPTURED`). Availability only: the
+    window is single-use and admin-initiated, and the next scan is
+    evaluated normally. A legitimately granted session in that
+    window is not granted; the admin should avoid opening a window
+    while a live face session is expected.
 10. **Relay bypass — DESIGN LIMIT.** The relay is not a safety
     device; someone with physical access can bypass it by rewiring.
     Reduce: certified safety circuit and emergency stop independent
@@ -122,6 +130,10 @@ photos or a video of the enrolled person.
     the operator's responsibility. Reduce: documented consent,
     retention period, and deletion procedure (the admin API supports
     deleting a template); handle per applicable biometric-privacy law.
+18. **Admin reset — DESIGN LIMIT.** Wipes data when
+    `ENABLE_ADMIN_RESET=true`; protected by admin password and typed
+    phrase; keep disabled outside testing. Reduce: leave disabled in
+    production; audit the single `ADMIN_RESET` log row it leaves behind.
 
 ## Implemented controls
 

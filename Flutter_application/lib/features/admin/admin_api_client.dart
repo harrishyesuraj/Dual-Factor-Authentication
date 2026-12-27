@@ -283,13 +283,6 @@ class AdminApiClient {
       data: <String, dynamic>{},
     );
   }
-        () => _dio.post<dynamic>(
-          _url('/api/admin/devices/$deviceId/rotate-secret'),
-          options: _authOptions(),
-          data: <String, dynamic>{},
-        ),
-        IssuedSecret.fromRotateJson,
-      );
 
   // ---- logs ---------------------------------------------------------
 

@@ -299,6 +299,50 @@ def rfid_scan(
                     "DENIED", "CARD_CAPTURED", "", 0,
                 )
 
+        # Card-capture hook: if an admin capture window is open for this
+        # device, swallow the scan for enrollment (never grants access).
+        _capture = card_capture.capture_store.find_waiting_for_device(
+            payload.device_id, now_dt
+        )
+        if _capture is not None:
+            _already_registered = (
+                db.query(Card)
+                .filter(Card.card_uid == payload.card_uid.upper())
+                .first()
+                is not None
+            )
+            _captured = card_capture.capture_store.capture(
+                _capture.capture_id,
+                payload.card_uid.upper(),
+                _already_registered,
+                now_dt,
+            )
+            if _captured is not None:
+                try:
+                    _write_access_log(
+                        db,
+                        user_id=None,
+                        device_id=payload.device_id,
+                        session_id=None,
+                        card_uid=payload.card_uid.upper(),
+                        face_result="NOT_ATTEMPTED",
+                        rfid_result="NOT_ATTEMPTED",
+                        result="SECURITY_EVENT",
+                        reason="CARD_CAPTURE",
+                        source_ip=source_ip,
+                    )
+                except Exception:
+                    db.rollback()
+                return sign_response(
+                    secret,
+                    payload.device_id,
+                    payload.nonce,
+                    "DENIED",
+                    "CARD_CAPTURED",
+                    "",
+                    0,
+                )
+
         if lockout.is_locked_out(db, payload.device_id, now_dt):
             # 1. Lockout active for this device.
             reason = "LOCKED_OUT"

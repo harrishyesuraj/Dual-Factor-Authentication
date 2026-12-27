@@ -1,4 +1,9 @@
-"""In-memory card capture store for admin scan-to-add enrollment."""
+"""In-memory card capture store for admin scan-to-add enrollment.
+
+One WAITING capture per device; a new start cancels the old one. Entries
+are pruned when finished or expired and older than 10 minutes. Expiry is
+evaluated lazily using the injectable clock.
+"""
 
 from __future__ import annotations
 
@@ -10,13 +15,20 @@ from datetime import timedelta
 from config import settings
 from services import clock
 
+WAITING = "WAITING"
+CAPTURED = "CAPTURED"
+EXPIRED = "EXPIRED"
+CANCELLED = "CANCELLED"
+FINISHED = (CAPTURED, EXPIRED, CANCELLED)
+RETENTION_SECONDS = 10 * 60
+
 
 @dataclass
 class Capture:
     capture_id: str
     device_id: str
     admin_user_id: str
-    status: str  # WAITING | CAPTURED | EXPIRED | CANCELLED
+    status: str
     created_at: object
     expires_at: object
     card_uid: str | None = None
@@ -34,105 +46,133 @@ class CaptureStore:
             return len(self._captures)
 
     def _prune_locked(self, now_dt) -> None:
-        cutoff = now_dt - timedelta(minutes=10)
-        to_drop = []
-        for cid, c in self._captures.items():
-            if c.status in ("CAPTURED", "EXPIRED", "CANCELLED"):
-                if clock.normalize(c.created_at) is not None and clock.normalize(c.created_at) < cutoff:
-                    to_drop.append(cid)
-            elif clock.normalize(c.expires_at) is not None and clock.normalize(c.expires_at) <= now_dt:
-                c.status = "EXPIRED"
-                if clock.normalize(c.created_at) is not None and clock.normalize(c.created_at) < cutoff:
-                    to_drop.append(cid)
-        for cid in to_drop:
-            self._captures.pop(cid, None)
+        cutoff = now_dt - timedelta(seconds=RETENTION_SECONDS)
+        expired_waiting: list[str] = []
+        to_drop: list[str] = []
+        for capture_id, capture in self._captures.items():
+            created = clock.normalize(capture.created_at)
+            finished = capture.status in FINISHED
+            waiting_expired = (
+                capture.status == WAITING
+                and clock.normalize(capture.expires_at) is not None
+                and clock.normalize(capture.expires_at) <= now_dt
+            )
+            if waiting_expired:
+                capture.status = EXPIRED
+                finished = True
+            if finished and created is not None and created < cutoff:
+                to_drop.append(capture_id)
+        for capture_id in to_drop:
+            self._captures.pop(capture_id, None)
 
     def _cancel_waiting_for_device_locked(self, device_id: str) -> None:
-        for c in self._captures.values():
-            if c.device_id == device_id and c.status == "WAITING":
-                c.status = "CANCELLED"
+        for capture in self._captures.values():
+            if capture.device_id == device_id and capture.status == WAITING:
+                capture.status = CANCELLED
+
+    def _evict_oldest_locked(self, now_dt) -> None:
+        # Keep finished entries only long enough to be readable until their
+        # 10-minute retention; if at capacity and nothing finished, evict
+        # the oldest WAITING entry.
+        finished = [c for c in self._captures.values() if c.status in FINISHED]
+        if finished:
+            oldest = min(
+                finished, key=lambda c: clock.normalize(c.created_at)
+            )
+            self._captures.pop(oldest.capture_id, None)
+            return
+        waiting = [c for c in self._captures.values() if c.status == WAITING]
+        if waiting:
+            oldest = min(waiting, key=lambda c: clock.normalize(c.created_at))
+            self._captures.pop(oldest.capture_id, None)
 
     def start(self, device_id: str, admin_user_id: str, now_dt=None) -> Capture:
         now_dt = clock.normalize(now_dt) if now_dt is not None else clock.now()
         with self._lock:
             self._prune_locked(now_dt)
             self._cancel_waiting_for_device_locked(device_id)
-            # cap
             while len(self._captures) >= self._max_size:
-                # prune finished/expired older than 10 min already; evict oldest finished
-                oldest = None
-                for cid, c in self._captures.items():
-                    if c.status != "WAITING":
-                        if oldest is None or clock.normalize(c.created_at) < clock.normalize(
-                            self._captures[oldest].created_at
-                        ):
-                            oldest = cid
-                if oldest is None:
-                    # evict oldest waiting
-                    oldest = min(
-                        self._captures,
-                        key=lambda cid: clock.normalize(self._captures[cid].created_at),
-                    )
-                self._captures.pop(oldest, None)
-            cap = Capture(
+                self._evict_oldest_locked(now_dt)
+            capture = Capture(
                 capture_id=secrets.token_hex(16),
                 device_id=device_id,
                 admin_user_id=admin_user_id,
-                status="WAITING",
+                status=WAITING,
                 created_at=now_dt,
-                expires_at=now_dt + timedelta(seconds=settings.card_capture_ttl_seconds),
+                expires_at=now_dt
+                + timedelta(seconds=settings.card_capture_ttl_seconds),
             )
-            self._captures[cap.capture_id] = cap
-            return cap
+            self._captures[capture.capture_id] = capture
+            return capture
+
+    def _refresh_locked(self, capture: Capture, now_dt) -> Capture:
+        if (
+            capture.status == WAITING
+            and clock.normalize(capture.expires_at) is not None
+            and clock.normalize(capture.expires_at) <= now_dt
+        ):
+            capture.status = EXPIRED
+        return capture
 
     def get(self, capture_id: str, now_dt=None) -> Capture | None:
         now_dt = clock.normalize(now_dt) if now_dt is not None else clock.now()
         with self._lock:
             self._prune_locked(now_dt)
-            c = self._captures.get(capture_id)
-            if c is None:
+            capture = self._captures.get(capture_id)
+            if capture is None:
                 return None
-            if c.status == "WAITING" and clock.normalize(c.expires_at) is not None and clock.normalize(c.expires_at) <= now_dt:
-                c.status = "EXPIRED"
-            return c
+            return self._refresh_locked(capture, now_dt)
 
     def cancel(self, capture_id: str, now_dt=None) -> Capture | None:
         now_dt = clock.normalize(now_dt) if now_dt is not None else clock.now()
         with self._lock:
             self._prune_locked(now_dt)
-            c = self._captures.get(capture_id)
-            if c is None:
+            capture = self._captures.get(capture_id)
+            if capture is None:
                 return None
-            if c.status == "WAITING":
-                c.status = "CANCELLED"
-            return c
+            if capture.status == WAITING:
+                capture.status = CANCELLED
+            return self._refresh_locked(capture, now_dt)
 
-    def find_waiting_for_device(self, device_id: str, now_dt=None) -> Capture | None:
+    def find_waiting_for_device(
+        self, device_id: str, now_dt=None
+    ) -> Capture | None:
         now_dt = clock.normalize(now_dt) if now_dt is not None else clock.now()
         with self._lock:
             self._prune_locked(now_dt)
-            for c in self._captures.values():
-                if c.device_id == device_id and c.status == "WAITING":
-                    if clock.normalize(c.expires_at) is not None and clock.normalize(c.expires_at) <= now_dt:
-                        c.status = "EXPIRED"
-                        continue
-                    return c
+            for capture in self._captures.values():
+                if (
+                    capture.device_id == device_id
+                    and capture.status == WAITING
+                ):
+                    refreshed = self._refresh_locked(capture, now_dt)
+                    if refreshed.status == WAITING:
+                        return refreshed
             return None
 
-    def capture(self, capture_id: str, card_uid: str, already_registered: bool, now_dt=None) -> Capture | None:
+    def capture(
+        self,
+        capture_id: str,
+        card_uid: str,
+        already_registered: bool,
+        now_dt=None,
+    ) -> Capture | None:
         now_dt = clock.normalize(now_dt) if now_dt is not None else clock.now()
         with self._lock:
             self._prune_locked(now_dt)
-            c = self._captures.get(capture_id)
-            if c is None or c.status != "WAITING":
+            capture = self._captures.get(capture_id)
+            if capture is None or capture.status != WAITING:
                 return None
-            if clock.normalize(c.expires_at) is not None and clock.normalize(c.expires_at) <= now_dt:
-                c.status = "EXPIRED"
+            if (
+                clock.normalize(capture.expires_at) is not None
+                and clock.normalize(capture.expires_at) <= now_dt
+            ):
+                capture.status = EXPIRED
                 return None
-            c.status = "CAPTURED"
-            c.card_uid = card_uid
-            c.already_registered = already_registered
-            return c
+            capture.status = CAPTURED
+            capture.card_uid = card_uid
+            capture.already_registered = already_registered
+            return capture
 
 
 capture_store = CaptureStore()
@@ -141,4 +181,3 @@ capture_store = CaptureStore()
 def reset_capture_store() -> None:
     with capture_store._lock:
         capture_store._captures.clear()
-

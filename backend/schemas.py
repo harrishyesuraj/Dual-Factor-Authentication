@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 DEVICE_ID_PATTERN = r"^[A-Za-z0-9_-]{1,32}$"
 NONCE_PATTERN = r"^[0-9a-f]{32}$"
@@ -57,6 +57,21 @@ class CardCreateRequest(BaseModel):
 
 class CardPatchRequest(BaseModel):
     status: Literal["active", "disabled"]
+
+class ResetRequest(BaseModel):
+    confirm_phrase: str
+    password: str
+    wipe_logs: bool = True
+    wipe_devices: bool = False
+
+    model_config = {"extra": "forbid"}
+
+    @field_validator("confirm_phrase")
+    @classmethod
+    def _phrase_exact(cls, value: str) -> str:
+        if value != "DELETE EVERYTHING":
+            raise ValueError("confirm_phrase must equal 'DELETE EVERYTHING'")
+        return value
 
 
 class DeviceCreateRequest(BaseModel):

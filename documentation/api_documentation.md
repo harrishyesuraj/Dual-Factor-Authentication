@@ -286,6 +286,24 @@ never a password/hash.
 - `PATCH /api/admin/devices/{device_id}` `{status}`.
 - `POST /api/admin/devices/{device_id}/rotate-secret` → new `"secret"`
   (once); the old secret stops validating immediately.
+- `POST /api/admin/devices/{device_id}/card-capture` → 201
+  `{capture_id, status, expires_at, seconds_left}`. Requires the device
+  to be active and online (same 10 s window as `/auth/start`); 404
+  unknown device, 409 `DEVICE_DISABLED`/`DEVICE_OFFLINE`. Starts a new
+  window, cancelling any older waiting window for that device. Rate
+  limited to 10 per minute per admin (429).
+- `GET /api/admin/card-capture/{capture_id}` →
+  `{status, seconds_left, card_uid (only when CAPTURED),
+  already_registered}`; 404 for unknown or another admin's capture.
+- `POST /api/admin/card-capture/{capture_id}/cancel` → idempotent;
+  404 for unknown or another admin's capture.
+
+### Admin reset (testing only, gated by ENABLE_ADMIN_RESET)
+- `POST /api/admin/reset` `{confirm_phrase, password, wipe_logs=true,
+  wipe_devices=false}` → `{deleted:{users,cards,face_templates,
+  auth_attempts,access_logs,devices}, kept_admins}`. 403 RESET_DISABLED
+  when disabled; 401 INVALID_PASSWORD on bad password (rate-limited);
+  422 on wrong phrase. Admin token required.
 
 ### Logs
 

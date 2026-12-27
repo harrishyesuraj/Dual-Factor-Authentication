@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     nonce_retention_seconds: int = 600
     jwt_expire_minutes: int = 60
     enable_dev_endpoints: bool = False
+    enable_admin_reset: bool = False
 
     # Face verification (Phase 3). Thresholds are starting values to be
     # calibrated with tools/evaluate_face.py on real data.

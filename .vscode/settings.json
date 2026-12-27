@@ -1,3 +1,4 @@
 {
-    "python.terminal.useEnvFile": true
+    "python.terminal.useEnvFile": true,
+    "cmake.sourceDirectory": "D:/Users/yesur/Program Files-PHY/Flutter/Dual-Factor-Authentication-Flutter-App/Flutter_application/windows"
 }

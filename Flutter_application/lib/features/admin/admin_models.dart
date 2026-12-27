@@ -309,6 +309,7 @@ class CardCapture {
         alreadyRegistered: j['already_registered'] == true,
       );
 }
+class FaceDeleteResult {
   const FaceDeleteResult({
     required this.userId,
     required this.enrolled,

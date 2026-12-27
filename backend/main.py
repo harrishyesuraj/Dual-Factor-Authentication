@@ -9,6 +9,7 @@ from config import settings
 from database.database import init_db
 from routes import (
     admin_auth,
+    admin_reset,
     authentication,
     card_capture,
     cards,
@@ -52,6 +53,7 @@ app.include_router(device_api.router)
 app.include_router(authentication.router)
 app.include_router(face.router)
 app.include_router(admin_auth.router)
+app.include_router(admin_reset.router)
 app.include_router(users.router)
 app.include_router(face_admin.router)
 app.include_router(cards.router)
