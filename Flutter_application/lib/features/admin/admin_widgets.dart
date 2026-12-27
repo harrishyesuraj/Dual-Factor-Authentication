@@ -26,10 +26,11 @@ Future<void> showIssuedSecretDialog(
         title: const Text('Device secret — shown once'),
         content: SizedBox(
           width: 420,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
               Text('Device: $deviceId'),
               const SizedBox(height: 12),
               SelectableText(
@@ -43,10 +44,11 @@ Future<void> showIssuedSecretDialog(
                 'the device firmware configuration). It will never be '
                 'shown again — if it is lost, rotate the secret to issue '
                 'a new one.',
-              ),
-            ],
-          ),
-        ),
+               ),
+             ],
+           ),
+         ),
+         ),
         actions: [
           TextButton.icon(
             onPressed: shownSecret.isEmpty
@@ -86,7 +88,9 @@ Future<bool> showConfirmDialog(
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: Text(title),
-      content: Text(message),
+      content: SingleChildScrollView(
+        child: Text(message),
+      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(false),

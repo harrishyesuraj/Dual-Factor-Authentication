@@ -55,9 +55,10 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
           title: const Text('Create user'),
           content: SizedBox(
             width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                 TextField(
                   controller: employeeController,
                   decoration: const InputDecoration(
@@ -106,9 +107,10 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                             color: Theme.of(context).colorScheme.error)),
                   ),
                 ],
-              ],
-            ),
-          ),
+                 ],
+               ),
+             ),
+           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -200,27 +202,28 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                     onChanged: (_) => setState(() {}),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      for (final f in const [
-                        ('all', 'All'),
-                        ('active', 'Active'),
-                        ('disabled', 'Inactive'),
-                      ])
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: FilterChip(
-                            label: Text(f.$2),
-                            selected: _statusFilter == f.$1,
-                            onSelected: (_) =>
-                                setState(() => _statusFilter = f.$1),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+                 Padding(
+                   padding: const EdgeInsets.symmetric(horizontal: 16),
+                   child: Wrap(
+                     spacing: 8,
+                     children: [
+                       for (final f in const [
+                         ('all', 'All'),
+                         ('active', 'Active'),
+                         ('disabled', 'Inactive'),
+                       ])
+                         Padding(
+                           padding: const EdgeInsets.only(right: 8),
+                           child: FilterChip(
+                             label: Text(f.$2),
+                             selected: _statusFilter == f.$1,
+                             onSelected: (_) =>
+                                 setState(() => _statusFilter = f.$1),
+                           ),
+                         ),
+                     ],
+                   ),
+                 ),
                 const SizedBox(height: 8),
                 Expanded(
                   child: visible.isEmpty
@@ -249,8 +252,10 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                                   ],
                                 ],
                               ),
-                              subtitle: Text(
-                                  '${u.employeeId} • ${u.role} • ${u.isInactive ? 'Inactive' : 'Active'}'),
+                               subtitle: Text(
+                                   '${u.employeeId} • ${u.role} • ${u.isInactive ? 'Inactive' : 'Active'}',
+                                   maxLines: 1,
+                                   overflow: TextOverflow.ellipsis),
                               trailing: const Icon(Icons.chevron_right),
                               onTap: () =>
                                   context.push('/admin/users/${u.userId}'),

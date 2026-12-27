@@ -79,9 +79,17 @@ class AdminShell extends ConsumerWidget {
         title: Text('Admin — ${_destinations[index].label}'),
         actions: [
           if (session.employeeId != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Center(child: Text(session.employeeId!)),
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Center(
+                  child: Text(
+                    session.employeeId!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
             ),
           IconButton(
             tooltip: 'Log out',

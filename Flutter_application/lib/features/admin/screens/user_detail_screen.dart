@@ -94,9 +94,10 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> {
           title: const Text('Add card'),
           content: SizedBox(
             width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                 TextField(
                   controller: uidController,
                   decoration: const InputDecoration(
@@ -116,10 +117,11 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> {
                         style: TextStyle(
                             color: Theme.of(context).colorScheme.error)),
                   ),
-                ],
-              ],
-            ),
-          ),
+                 ],
+               ],
+             ),
+             ),
+           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -306,8 +308,12 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> {
             const Divider(height: 40),
             Row(
               children: [
-                Text('Cards',
-                    style: Theme.of(context).textTheme.titleMedium),
+                Flexible(
+                  child: Text('Cards',
+                      style: Theme.of(context).textTheme.titleMedium,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis),
+                ),
                 const Spacer(),
                 TextButton.icon(
                   onPressed: _addCard,
@@ -333,14 +339,16 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> {
                             Icons.credit_card,
                             color: card.isRevoked ? Colors.red : null,
                           ),
-                          title: Text(card.cardUid,
-                              style: TextStyle(
-                                fontFamily: 'monospace',
-                                color: card.isRevoked ? Colors.red : null,
-                                decoration: card.isRevoked
-                                    ? TextDecoration.lineThrough
-                                    : null,
-                              )),
+                           title: Text(card.cardUid,
+                               style: TextStyle(
+                                 fontFamily: 'monospace',
+                                 color: card.isRevoked ? Colors.red : null,
+                                 decoration: card.isRevoked
+                                     ? TextDecoration.lineThrough
+                                     : null,
+                               ),
+                               maxLines: 1,
+                               overflow: TextOverflow.ellipsis),
                           subtitle: Text(
                               '${card.isRevoked ? 'Revoked' : 'Active'}${card.createdAt != null ? ' • added ${card.createdAt}' : ''}'),
                           trailing: TextButton(
