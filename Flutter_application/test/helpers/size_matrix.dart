@@ -11,27 +11,32 @@ const _sizes = <Size>[
   Size(1280, 720),
 ];
 
-// Text scale is fixed at 1.0 here because the material_ui package used by
-// this project does not re-export TextScale/textScaler. Cover every logical
-// size at default scale; font scaling is covered separately by the design
-// rules (Expanded/Flexible text, maxLines + ellipsis, Wrap button groups).
+const _scales = <double>[1.0, 1.5, 2.0];
+
+// Pumps a builder at every logical size x text scale (1.0 / 1.5 / 2.0) and
+// asserts tester.takeException() is null so no RenderFlex overflow passes
+// silently. Uses standard Flutter MediaQuery (not material_ui textScaler).
 Future<void> pumpSizeMatrix(
   WidgetTester tester,
   Widget Function() builder,
 ) async {
   for (final size in _sizes) {
-    tester.view.physicalSize = size;
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(
-      MediaQuery(
-        data: MediaQueryData(size: size),
-        child: builder(),
-      ),
-    );
-    await tester.pump();
-    expect(tester.takeException(), isNull,
-        reason: 'overflow at ${size.width}x${size.height}');
+    for (final scale in _scales) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData(size: size)
+              .copyWith(textScaler: TextScaler.linear(scale)),
+          child: builder(),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull,
+          reason:
+              'overflow at ${size.width}x${size.height} scale $scale');
+    }
   }
 }

@@ -28,10 +28,12 @@ class _DevToolsScreenState extends ConsumerState<DevToolsScreen> {
   bool _flipApplied = false;
   String? _status;
   String? _healthResult;
+  late final CameraService _cameraService;
 
   @override
   void initState() {
     super.initState();
+    _cameraService = ref.read(cameraServiceProvider);
     _load();
   }
 
@@ -40,7 +42,7 @@ class _DevToolsScreenState extends ConsumerState<DevToolsScreen> {
     _thumbnail = null;
     // Guaranteed disposal on route pop (capture paths also dispose
     // in their finally blocks; the shared service is idempotent).
-    unawaited(ref.read(cameraServiceProvider).dispose());
+    unawaited(_cameraService.dispose());
     super.dispose();
   }
 
