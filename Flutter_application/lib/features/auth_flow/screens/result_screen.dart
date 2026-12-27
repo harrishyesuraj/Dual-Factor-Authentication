@@ -40,28 +40,36 @@ class ResultScreen extends ConsumerWidget {
     };
     return Scaffold(
       appBar: AppBar(title: const Text('Result')),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Spacer(),
-            Icon(icon, size: 96),
-            const SizedBox(height: 24),
-            Text(title,
-                style: Theme.of(context).textTheme.headlineSmall,
-                textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            Text(body, textAlign: TextAlign.center),
-            const Spacer(),
-            FilledButton(
-              onPressed: () {
-                ref.read(authFlowControllerProvider.notifier).reset();
-                context.go('/');
-              },
-              child: const Text('Done'),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: MediaQuery.of(context).size.height - 48,
             ),
-          ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Icon(icon, size: 96),
+                const SizedBox(height: 24),
+                Text(title,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 12),
+                Text(body, textAlign: TextAlign.center,
+                    maxLines: 3, overflow: TextOverflow.ellipsis),
+                FilledButton(
+                  onPressed: () {
+                    ref.read(authFlowControllerProvider.notifier).reset();
+                    context.go('/');
+                  },
+                  child: const Text('Done'),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app.dart';
+import '../controller.dart';
 
 class RfidWaitScreen extends ConsumerStatefulWidget {
   const RfidWaitScreen({super.key});
@@ -11,16 +12,19 @@ class RfidWaitScreen extends ConsumerStatefulWidget {
 
 class _RfidWaitScreenState extends ConsumerState<RfidWaitScreen>
     with WidgetsBindingObserver {
+  late final AuthFlowController _controller;
+
   @override
   void initState() {
     super.initState();
+    _controller = ref.read(authFlowControllerProvider.notifier);
     WidgetsBinding.instance.addObserver(this);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    ref.read(authFlowControllerProvider.notifier).pausePolling();
+    _controller.pausePolling();
     super.dispose();
   }
 
@@ -47,39 +51,47 @@ class _RfidWaitScreenState extends ConsumerState<RfidWaitScreen>
       },
       child: Scaffold(
         appBar: AppBar(title: const Text('Scan your card')),
-        body: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Spacer(),
-              const Icon(Icons.nfc, size: 96),
-              const SizedBox(height: 24),
-              Text(
-                'Scan your RFID card at the reader',
-                style: Theme.of(context).textTheme.headlineSmall,
-                textAlign: TextAlign.center,
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: MediaQuery.of(context).size.height - 48,
               ),
-              const SizedBox(height: 16),
-              if (flow.secondsLeft != null) ...[
-                Text(
-                  '${flow.secondsLeft}',
-                  key: const Key('seconds-left'),
-                  style: Theme.of(context).textTheme.displayMedium,
-                  textAlign: TextAlign.center,
-                ),
-                const Text('seconds left', textAlign: TextAlign.center),
-              ],
-              if (flow.message != null) ...[
-                const SizedBox(height: 12),
-                Text(flow.message!, textAlign: TextAlign.center),
-              ],
-              const Spacer(),
-              OutlinedButton(
-                onPressed: controller.cancel,
-                child: const Text('Cancel'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Icon(Icons.nfc, size: 96),
+                  const SizedBox(height: 24),
+                  Text(
+                    'Scan your RFID card at the reader',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 16),
+                  if (flow.secondsLeft != null) ...[
+                    Text(
+                      '${flow.secondsLeft}',
+                      key: const Key('seconds-left'),
+                      style: Theme.of(context).textTheme.displayMedium,
+                      textAlign: TextAlign.center,
+                    ),
+                    const Text('seconds left', textAlign: TextAlign.center),
+                  ],
+                  if (flow.message != null) ...[
+                    const SizedBox(height: 12),
+                    Text(flow.message!, textAlign: TextAlign.center,
+                        maxLines: 2, overflow: TextOverflow.ellipsis),
+                  ],
+                  OutlinedButton(
+                    onPressed: controller.cancel,
+                    child: const Text('Cancel'),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

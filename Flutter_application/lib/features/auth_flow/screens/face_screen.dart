@@ -34,75 +34,89 @@ class FaceScreen extends ConsumerWidget {
       },
       child: Scaffold(
         appBar: AppBar(title: const Text('Face verification')),
-        body: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: ColoredBox(
-                    color: Colors.black,
-                    child: camera.previewWidget(
-                      onRetry: flow.sessionId != null
-                          ? controller.retryFace
-                          : null,
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: MediaQuery.of(context).size.height - 48,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: ColoredBox(
+                        color: Colors.black,
+                        child: camera.previewWidget(
+                          onRetry: flow.sessionId != null
+                              ? controller.retryFace
+                              : null,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  arrowWidget(),
-                  const SizedBox(width: 12),
-                  Flexible(
-                    child: Text(
-                      flow.prompt ?? 'Look straight at the camera',
-                      style: Theme.of(context).textTheme.titleLarge,
-                      textAlign: TextAlign.center,
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      arrowWidget(),
+                      const SizedBox(width: 12),
+                      Flexible(
+                        child: Text(
+                          flow.prompt ?? 'Look straight at the camera',
+                          style: Theme.of(context).textTheme.titleLarge,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (flow.status == AuthFlowStatus.uploading ||
+                      flow.status == AuthFlowStatus.preparingChallenge)
+                    const Center(child: CircularProgressIndicator()),
+                  if (flow.status == AuthFlowStatus.faceFailed) ...[
+                    Text(flow.message ?? 'Face verification failed.',
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error),
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis),
+                    if (flow.attemptsLeft != null)
+                      Text('Attempts left: ${flow.attemptsLeft}',
+                          textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: controller.retryFace,
+                      child: const Text('Try again'),
                     ),
+                  ],
+                  if (flow.status == AuthFlowStatus.error) ...[
+                    Text(flow.message ?? 'Something went wrong.',
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error),
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 12),
+                    if (flow.sessionId != null)
+                      FilledButton(
+                        onPressed: controller.retryFace,
+                        child: const Text('Try again'),
+                      ),
+                  ],
+                  const SizedBox(height: 16),
+                  OutlinedButton(
+                    onPressed: controller.cancel,
+                    child: const Text('Cancel'),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              if (flow.status == AuthFlowStatus.uploading ||
-                  flow.status == AuthFlowStatus.preparingChallenge)
-                const Center(child: CircularProgressIndicator()),
-              if (flow.status == AuthFlowStatus.faceFailed) ...[
-                Text(flow.message ?? 'Face verification failed.',
-                    style: TextStyle(
-                        color: Theme.of(context).colorScheme.error),
-                    textAlign: TextAlign.center),
-                if (flow.attemptsLeft != null)
-                  Text('Attempts left: ${flow.attemptsLeft}',
-                      textAlign: TextAlign.center),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: controller.retryFace,
-                  child: const Text('Try again'),
-                ),
-              ],
-              if (flow.status == AuthFlowStatus.error) ...[
-                Text(flow.message ?? 'Something went wrong.',
-                    style: TextStyle(
-                        color: Theme.of(context).colorScheme.error),
-                    textAlign: TextAlign.center),
-                const SizedBox(height: 12),
-                if (flow.sessionId != null)
-                  FilledButton(
-                    onPressed: controller.retryFace,
-                    child: const Text('Try again'),
-                  ),
-              ],
-              const SizedBox(height: 16),
-              OutlinedButton(
-                onPressed: controller.cancel,
-                child: const Text('Cancel'),
-              ),
-            ],
+            ),
           ),
         ),
       ),
