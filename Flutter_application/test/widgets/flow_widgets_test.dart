@@ -27,6 +27,7 @@ class _TestController extends AuthFlowController {
 }
 
 List<Override> _overrides(_TestController controller, FakeCameraService camera) => [
+      setupCompletedProvider.overrideWith((ref) => true),
       authFlowControllerProvider.overrideWith((ref) => controller),
       cameraServiceProvider.overrideWithValue(camera),
       settingsRepositoryProvider.overrideWithValue(SettingsRepository()),
@@ -46,7 +47,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'setup_completed': true});
   });
 
   testWidgets('Welcome validates an empty employee ID', (tester) async {
@@ -67,7 +68,7 @@ void main() {
       find.widgetWithText(TextField, 'Device ID'),
       'ESP99',
     );
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byType(Switch).first);
     await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pump();

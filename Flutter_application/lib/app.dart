@@ -26,6 +26,7 @@ import 'features/dev_tools/dev_tools_screen.dart';
 import 'features/settings/settings_model.dart';
 import 'features/settings/settings_repository.dart';
 import 'features/settings/settings_screen.dart';
+import 'features/setup/setup_screen.dart';
 
 export 'features/admin/admin_providers.dart';
 
@@ -91,12 +92,18 @@ String? routeForStatus(AuthFlowStatus status) => switch (status) {
       _ => null,
     };
 
+// settingsCompleted provider re-exported there
+
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: '/',
-    redirect: (context, state) {
-      final location = state.uri.path;
-      // Admin guard (login page is the only public admin route).
+      redirect: (context, state) {
+        final location = state.uri.path;
+        // Setup wizard gate.
+        final setupDone = ref.watch(setupCompletedProvider);
+        if (!setupDone && location != '/setup') return '/setup';
+        if (setupDone && location == '/setup') return '/';
+        // Admin guard (login page is the only public admin route).
       if (location.startsWith('/admin')) {
         if (location == '/admin/login') return null;
         final session = ref.read(adminSessionControllerProvider);
@@ -111,6 +118,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(path: '/', builder: (_, _) => const WelcomeScreen()),
+      GoRoute(path: '/setup', builder: (_, _) => const SetupScreen()),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
       GoRoute(
           path: '/dev-tools', builder: (_, _) => const DevToolsScreen()),
@@ -143,6 +151,9 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
   ref.listen<AuthFlowState>(authFlowControllerProvider, (_, _) {
+    router.refresh();
+  });
+  ref.listen<bool>(setupCompletedProvider, (_, _) {
     router.refresh();
   });
   ref.listen<AdminSessionState>(adminSessionControllerProvider, (_, _) {
@@ -204,6 +215,7 @@ class DualFactorApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp.router(
       title: 'Dual-Factor Access',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
         useMaterial3: true,

@@ -60,6 +60,7 @@ AdminSessionController _sessionController(String role) {
 }
 
 List<Override> _settingsOverrides() => [
+      setupCompletedProvider.overrideWith((ref) => true),
       settingsRepositoryProvider.overrideWithValue(SettingsRepository()),
       cameraServiceProvider.overrideWithValue(FakeCameraService()),
       apiClientProvider
@@ -72,7 +73,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'setup_completed': true});
   });
 
   testWidgets('Settings at 320px wide has no overflow (dropdown expanded)',
@@ -155,7 +156,7 @@ void main() {
     await controller.login('E001', 'pw');
     expect(controller.state.token, 'secret-token-value');
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getKeys(), isEmpty);
+    expect(prefs.getKeys().where((k) => k != 'setup_completed'), isEmpty);
     expect(prefs.getKeys().toString(),
         isNot(contains('secret-token-value')));
   });

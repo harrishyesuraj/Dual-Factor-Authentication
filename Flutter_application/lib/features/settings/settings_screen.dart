@@ -18,6 +18,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _deviceController = TextEditingController();
   String? _cameraName;
   bool _flip = false;
+  bool _showDevTools = false;
   List<CameraInfo> _cameras = const [];
   String? _urlError;
   String? _deviceError;
@@ -39,12 +40,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } on CameraFailure {
       cameras = const [];
     }
+    final showDevTools =
+        await ref.read(settingsRepositoryProvider).loadShowDevTools();
     if (!mounted) return;
     setState(() {
       _urlController.text = settings.backendBaseUrl;
       _deviceController.text = settings.deviceId;
       _cameraName = settings.cameraName;
       _flip = settings.flipUploadedFrames;
+      _showDevTools = showDevTools;
       _cameras = cameras;
       _loaded = true;
     });
@@ -182,12 +186,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   onPressed: _save,
                   child: const Text('Save'),
                 ),
-                const SizedBox(height: 12),
-                TextButton.icon(
-                  onPressed: () => context.push('/dev-tools'),
-                  icon: const Icon(Icons.developer_mode),
-                  label: const Text('Developer tools'),
+                const SizedBox(height: 24),
+                const Text('Advanced',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
+                SwitchListTile(
+                  title: const Text('Show developer tools'),
+                  subtitle: const Text(
+                      'Needed to check the camera and the '
+                      '\'flip uploaded frames\' setting on a new device.'),
+                  value: _showDevTools,
+                  onChanged: (v) async {
+                    setState(() => _showDevTools = v);
+                    await ref
+                        .read(settingsRepositoryProvider)
+                        .saveShowDevTools(v);
+                  },
                 ),
+                if (_showDevTools)
+                  ListTile(
+                    leading: const Icon(Icons.developer_mode),
+                    title: const Text('Developer tools'),
+                    onTap: () => context.push('/dev-tools'),
+                  ),
               ],
             ),
     );
