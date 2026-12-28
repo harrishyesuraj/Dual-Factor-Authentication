@@ -38,9 +38,10 @@ class DevicesScreen extends ConsumerWidget {
           title: const Text('Create device'),
           content: SizedBox(
             width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                 TextField(
                   controller: idController,
                   decoration: const InputDecoration(
@@ -66,9 +67,10 @@ class DevicesScreen extends ConsumerWidget {
                             color: Theme.of(context).colorScheme.error)),
                   ),
                 ],
-              ],
-            ),
+            ],
           ),
+        ),
+      ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -187,15 +189,20 @@ class DevicesScreen extends ConsumerWidget {
                       d.online ? Icons.door_front_door : Icons.door_sliding,
                       color: d.online ? Colors.green : null,
                     ),
-                    title: Text('${d.name} (${d.deviceId})'),
-                    subtitle: Text([
-                      d.status,
-                      d.online ? 'online' : 'offline',
-                      if (d.lastSeen != null) 'last seen ${d.lastSeen}',
-                      if (d.lastRelayState != null)
-                        'relay ${d.lastRelayState}',
-                      if (d.lastIp != null) d.lastIp!,
-                    ].join(' • ')),
+                     title: Text('${d.name} (${d.deviceId})',
+                         maxLines: 1,
+                         overflow: TextOverflow.ellipsis),
+                     subtitle: Text(
+                       [
+                         d.status,
+                         d.online ? 'online' : 'offline',
+                         if (d.lastSeen != null) 'last seen ${d.lastSeen}',
+                         if (d.lastRelayState != null)
+                           'relay ${d.lastRelayState}',
+                         if (d.lastIp != null) d.lastIp!,
+                       ].join(' • '),
+                       maxLines: 2,
+                       overflow: TextOverflow.ellipsis),
                     trailing: PopupMenuButton<String>(
                       tooltip: 'Device actions',
                       onSelected: (action) {

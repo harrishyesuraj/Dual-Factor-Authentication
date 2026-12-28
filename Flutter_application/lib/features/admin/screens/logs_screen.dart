@@ -42,12 +42,13 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
     showModalBottomSheet<void>(
       context: context,
       builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
               Text('Log #${entry.id}',
                   style: Theme.of(sheetContext).textTheme.titleMedium),
               const SizedBox(height: 12),
@@ -65,12 +66,14 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
           ),
         ),
       ),
+      ),
     );
   }
 
   Widget _row(String label, String? value) => Padding(
         padding: const EdgeInsets.only(bottom: 6),
-        child: Text('$label: ${value ?? '—'}'),
+        child: Text('$label: ${value ?? '—'}',
+            maxLines: 2, overflow: TextOverflow.ellipsis),
       );
 
   @override
@@ -89,170 +92,181 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
     final users = usersAsync.valueOrNull ?? const <AdminUser>[];
     final devices = devicesAsync.valueOrNull?.items ?? const <DeviceInfo>[];
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 12,
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: MediaQuery.of(context).size.height - 48,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                width: 220,
-                child: DropdownButtonFormField<String?>(
-                  initialValue: _userId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'User',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('All users'),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  DropdownButtonFormField<String?>(
+                    initialValue: _userId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'User',
+                      border: OutlineInputBorder(),
                     ),
-                    for (final u in users)
-                      DropdownMenuItem<String?>(
-                        value: u.userId,
-                        child: Text('${u.name} (${u.employeeId})'),
+                    items: [
+                      const DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text('All users'),
                       ),
-                  ],
-                  onChanged: (v) {
-                    setState(() => _userId = v);
-                    _resetPage();
-                  },
-                ),
-              ),
-              SizedBox(
-                width: 200,
-                child: DropdownButtonFormField<String?>(
-                  initialValue: _deviceId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Device',
-                    border: OutlineInputBorder(),
+                      for (final u in users)
+                        DropdownMenuItem<String?>(
+                          value: u.userId,
+                          child: Text('${u.name} (${u.employeeId})'),
+                        ),
+                    ],
+                    onChanged: (v) {
+                      setState(() => _userId = v);
+                      _resetPage();
+                    },
                   ),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('All devices'),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String?>(
+                    initialValue: _deviceId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Device',
+                      border: OutlineInputBorder(),
                     ),
-                    for (final d in devices)
-                      DropdownMenuItem<String?>(
-                        value: d.deviceId,
-                        child: Text('${d.name} (${d.deviceId})'),
+                    items: [
+                      const DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text('All devices'),
                       ),
-                  ],
-                  onChanged: (v) {
-                    setState(() => _deviceId = v);
-                    _resetPage();
-                  },
-                ),
-              ),
-              SizedBox(
-                width: 200,
-                child: DropdownButtonFormField<String?>(
-                  initialValue: _result,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Result',
-                    border: OutlineInputBorder(),
+                      for (final d in devices)
+                        DropdownMenuItem<String?>(
+                          value: d.deviceId,
+                          child: Text('${d.name} (${d.deviceId})'),
+                        ),
+                    ],
+                    onChanged: (v) {
+                      setState(() => _deviceId = v);
+                      _resetPage();
+                    },
                   ),
-                  items: const [
-                    DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('All results'),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String?>(
+                    initialValue: _result,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Result',
+                      border: OutlineInputBorder(),
                     ),
-                    DropdownMenuItem(value: 'GRANTED', child: Text('GRANTED')),
-                    DropdownMenuItem(value: 'DENIED', child: Text('DENIED')),
-                    DropdownMenuItem(
-                      value: 'FACE_VERIFIED',
-                      child: Text('FACE_VERIFIED'),
-                    ),
-                    DropdownMenuItem(
+                    items: const [
+                      DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text('All results'),
+                      ),
+                      DropdownMenuItem(value: 'GRANTED', child: Text('GRANTED')),
+                      DropdownMenuItem(value: 'DENIED', child: Text('DENIED')),
+                      DropdownMenuItem(
+                        value: 'FACE_VERIFIED',
+                        child: Text('FACE_VERIFIED'),
+                      ),
+                      DropdownMenuItem(
                         value: 'SECURITY_EVENT',
                         child: Text('SECURITY_EVENT')),
-                  ],
-                  onChanged: (v) {
-                    setState(() => _result = v);
-                    _resetPage();
-                  },
-                ),
+                    ],
+                    onChanged: (v) {
+                      setState(() => _result = v);
+                      _resetPage();
+                    },
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: logsAsync.when(
-            loading: () => const AdminLoadingView(),
-            error: (e, _) => AdminErrorView(
-              error: e,
-              onRetry: () => ref.invalidate(adminLogsProvider),
-            ),
-            data: (page) {
-              if (page.items.isEmpty) {
-                return const AdminEmptyView('No log entries match.');
-              }
-              return ListView.builder(
-                itemCount: page.items.length,
-                itemBuilder: (context, i) {
-                  final e = page.items[i];
-                  final presentation = logResultPresentation(e.result);
-                  return ListTile(
-                    leading: Icon(
-                      presentation.icon,
-                      color: presentation.color,
-                    ),
-                    title: Text('${e.result}${e.reason != null ? ' — ${e.reason}' : ''}'),
-                    subtitle: Text([
-                      if (e.timestamp != null) e.timestamp!,
-                      if (e.userId != null) e.userId!,
-                      if (e.deviceId != null) e.deviceId!,
-                    ].join(' • ')),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _showDetail(e),
+              const SizedBox(height: 16),
+              logsAsync.when(
+                loading: () => const AdminLoadingView(),
+                error: (e, _) => AdminErrorView(
+                  error: e,
+                  onRetry: () => ref.invalidate(adminLogsProvider),
+                ),
+                data: (page) {
+                  if (page.items.isEmpty) {
+                    return const AdminEmptyView('No log entries match.');
+                  }
+                  return ListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: page.items.length,
+                    itemBuilder: (context, i) {
+                      final e = page.items[i];
+                      final presentation = logResultPresentation(e.result);
+                      return ListTile(
+                        leading: Icon(
+                          presentation.icon,
+                          color: presentation.color,
+                        ),
+                        title: Text(
+                          '${e.result}${e.reason != null ? ' — ${e.reason}' : ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          [
+                            if (e.timestamp != null) e.timestamp!,
+                            if (e.userId != null) e.userId!,
+                            if (e.deviceId != null) e.deviceId!,
+                          ].join(' • '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => _showDetail(e),
+                      );
+                    },
                   );
                 },
-              );
-            },
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              OutlinedButton(
-                onPressed: _page > 0
-                    ? () => setState(() => _page--)
-                    : null,
-                child: const Text('Previous'),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  logsAsync.when(
-                    data: (p) =>
-                        'Page ${_page + 1} • ${p.total} entries (showing ${p.offset + 1}–${p.offset + p.items.length})',
-                    loading: () => 'Loading…',
-                    error: (e, _) => adminErrorMessage(e),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  TextButton(
+                    onPressed: _page > 0
+                        ? () => setState(() => _page--)
+                        : null,
+                    child: const Text('Previous'),
                   ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              const SizedBox(width: 12),
-              OutlinedButton(
-                onPressed: () {
-                  final page = logsAsync.valueOrNull;
-                  if (page != null && _offset + logsPageSize < page.total) {
-                    setState(() => _page++);
-                  }
-                },
-                child: const Text('Next'),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: 200),
+                    child: Text(
+                      logsAsync.when(
+                        data: (p) =>
+                            'Page ${_page + 1} • ${p.total} entries (showing ${p.offset + 1}–${p.offset + p.items.length})',
+                        loading: () => 'Loading…',
+                        error: (e, _) => adminErrorMessage(e),
+                      ),
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      final page = logsAsync.valueOrNull;
+                      if (page != null && _offset + logsPageSize < page.total) {
+                        setState(() => _page++);
+                      }
+                    },
+                    child: const Text('Next'),
+                  ),
+                ],
               ),
             ],
           ),
         ),
-      ],
+      ),
     );
   }
 }

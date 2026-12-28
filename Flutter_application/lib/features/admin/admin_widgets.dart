@@ -120,7 +120,8 @@ class AdminEmptyView extends StatelessWidget {
   Widget build(BuildContext context) => Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(message, textAlign: TextAlign.center),
+          child: Text(message, textAlign: TextAlign.center,
+              maxLines: 2, overflow: TextOverflow.ellipsis),
         ),
       );
 }
@@ -136,7 +137,8 @@ class AdminErrorView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(adminErrorMessage(error), textAlign: TextAlign.center),
+              Text(adminErrorMessage(error), textAlign: TextAlign.center,
+                  maxLines: 3, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 16),
               OutlinedButton(onPressed: onRetry, child: const Text('Retry')),
             ],

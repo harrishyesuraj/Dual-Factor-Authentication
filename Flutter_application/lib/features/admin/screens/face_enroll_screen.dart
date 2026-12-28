@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app.dart';
+import '../../camera/camera_service.dart';
 import '../enrollment_controller.dart';
 import '../enrollment_plan.dart';
 
@@ -16,12 +17,17 @@ class FaceEnrollScreen extends ConsumerStatefulWidget {
 }
 
 class _FaceEnrollScreenState extends ConsumerState<FaceEnrollScreen> {
+  late final CameraService _cameraService;
+
+  @override
+  void initState() {
+    super.initState();
+    _cameraService = ref.read(cameraServiceProvider);
+  }
+
   @override
   void dispose() {
-    // Guaranteed disposal on route pop; the enrollment controller
-    // also disposes in its finally block (shared service is
-    // idempotent and serialized).
-    unawaited(ref.read(cameraServiceProvider).dispose());
+    unawaited(_cameraService.dispose());
     super.dispose();
   }
 
@@ -92,7 +98,9 @@ class _FaceEnrollScreenState extends ConsumerState<FaceEnrollScreen> {
         padding: const EdgeInsets.all(24),
         children: [
           Text('Position yourself before starting:',
-              style: Theme.of(context).textTheme.titleMedium),
+              style: Theme.of(context).textTheme.titleMedium,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis),
           const SizedBox(height: 12),
           for (final tip in enrollmentGuidance)
             Padding(
@@ -102,34 +110,46 @@ class _FaceEnrollScreenState extends ConsumerState<FaceEnrollScreen> {
                 children: [
                   const Icon(Icons.circle, size: 8),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(tip)),
+                  Expanded(child: Text(tip, maxLines: 2, overflow: TextOverflow.ellipsis)),
                 ],
               ),
             ),
           const SizedBox(height: 16),
           preview,
           const SizedBox(height: 16),
-          if (state.phase == EnrollmentPhase.capturing)
-            Text('Capturing ${state.capturedCount}/'
-                '${EnrollmentPlanConstants.frameCount} — look straight '
-                'at the camera.'),
-          if (state.phase == EnrollmentPhase.processing)
-            const Text('Checking your frames…'),
-          if (state.phase == EnrollmentPhase.uploading)
-            const Text('Uploading enrollment…'),
-          if (state.phase == EnrollmentPhase.done && state.message != null)
-            Text(state.message!,
-                style: TextStyle(
-                    color: Theme.of(context).colorScheme.primary)),
-          if (state.phase == EnrollmentPhase.failed) ...[
-            Text(state.message ?? 'Enrollment failed.',
-                key: const Key('enroll-error'),
-                style:
-                    TextStyle(color: Theme.of(context).colorScheme.error)),
-            const SizedBox(height: 8),
-            const Text(
-                'Adjust the lighting/position above and try again.'),
-          ],
+           if (state.phase == EnrollmentPhase.capturing)
+             Text('Capturing ${state.capturedCount}/'
+                 '${EnrollmentPlanConstants.frameCount} — look straight '
+                 'at the camera.',
+                 maxLines: 2,
+                 overflow: TextOverflow.ellipsis),
+           if (state.phase == EnrollmentPhase.processing)
+             const Text('Checking your frames…',
+                 maxLines: 1,
+                 overflow: TextOverflow.ellipsis),
+           if (state.phase == EnrollmentPhase.uploading)
+             const Text('Uploading enrollment…',
+                 maxLines: 1,
+                 overflow: TextOverflow.ellipsis),
+           if (state.phase == EnrollmentPhase.done && state.message != null)
+             Text(state.message!,
+                 style: TextStyle(
+                     color: Theme.of(context).colorScheme.primary),
+                 maxLines: 2,
+                 overflow: TextOverflow.ellipsis),
+           if (state.phase == EnrollmentPhase.failed) ...[
+             Text(state.message ?? 'Enrollment failed.',
+                 key: const Key('enroll-error'),
+                 style:
+                     TextStyle(color: Theme.of(context).colorScheme.error),
+                 maxLines: 2,
+                 overflow: TextOverflow.ellipsis),
+             const SizedBox(height: 8),
+             const Text(
+                 'Adjust the lighting/position above and try again.',
+                 maxLines: 2,
+                 overflow: TextOverflow.ellipsis),
+           ],
           const SizedBox(height: 20),
           if (state.phase == EnrollmentPhase.done)
             FilledButton(
