@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../app.dart';
 import '../../core/api_client.dart';
 import '../camera/camera_service.dart';
+import 'help_screen.dart';
 import 'settings_model.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -185,6 +186,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 FilledButton(
                   onPressed: _save,
                   child: const Text('Save'),
+                ),
+                const SizedBox(height: 24),
+                ListTile(
+                  leading: const Icon(Icons.help_outline),
+                  title: const Text('Help & Instructions'),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const HelpScreen()),
+                  ),
                 ),
                 const SizedBox(height: 24),
                 const Text('Advanced',

@@ -19,6 +19,14 @@ only acts on HMAC-signed backend decisions.
 > before trusting it with anything — it is **not** production-ready
 > or certified for controlling real machinery.
 
+## Downloads
+
+| Platform | File | Notes |
+|---|---|---|
+| Windows | `.zip` from [Releases](/releases/latest) | Extract and run the exe |
+| Android | `.apk` from [Releases](/releases/latest) | Sideload on device |
+| Linux / iOS | build from source | See Quick-start below |
+
 ## Architecture
 
 ```
@@ -84,7 +92,7 @@ IP, and allow port 8000 through Windows Firewall).
 
 ```powershell
 cd esp32_firmware
-Copy-Item src\secrets.example.h src\secrets.h   # fill Wi-Fi + backend URL + device secret
+Copy-Item src\secrets.example.h src\secrets.h   # fill Wi-Fi + backend URL + device secret (`secrets.h` is gitignored)
 pio run            # build
 pio run -t upload  # flash (adjust port/env in platformio.ini)
 ```
