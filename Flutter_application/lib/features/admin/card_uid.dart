@@ -18,3 +18,13 @@ String? validateCardUid(String raw) {
   }
   return null;
 }
+
+/// Formats a normalized UID into pairs (e.g. "A1B2C3D4" -> "A1 B2 C3 D4").
+String formatUidPairs(String uid) {
+  final buf = StringBuffer();
+  for (var i = 0; i < uid.length; i += 2) {
+    if (i > 0) buf.write(' ');
+    buf.write(uid.substring(i, i + 2 > uid.length ? uid.length : i + 2));
+  }
+  return buf.toString();
+}

@@ -102,6 +102,8 @@ class ScanCardController extends StateNotifier<ScanCardState> {
 
   bool _isCurrent(int generation) => mounted && generation == _generation;
 
+  ScanCardState get currentState => state;
+
   DeviceInfo? _firstOrNull(List<DeviceInfo> list, bool Function(DeviceInfo) test) {
     for (final item in list) {
       if (test(item)) return item;

@@ -2,11 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'add_card_dialog.dart';
 import '../../../app.dart';
 import '../admin_api_client.dart';
 import '../admin_models.dart';
 import '../admin_widgets.dart';
-import '../card_uid.dart';
 import 'users_screen.dart' show validateUserName;
 
 class UserDetailScreen extends ConsumerStatefulWidget {
@@ -85,74 +85,10 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> {
   }
 
   Future<void> _addCard() async {
-    final uidController = TextEditingController();
-    String? error;
     final added = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: const Text('Add card'),
-          content: SizedBox(
-            width: 420,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                TextField(
-                  controller: uidController,
-                  decoration: const InputDecoration(
-                    labelText: 'Card UID',
-                    helperText:
-                        '8, 14 or 20 hex characters. Spaces, colons and '
-                        'dashes are removed.',
-                    border: OutlineInputBorder(),
-                  ),
-                  textCapitalization: TextCapitalization.characters,
-                ),
-                if (error != null) ...[
-                  const SizedBox(height: 12),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(error!,
-                        style: TextStyle(
-                            color: Theme.of(context).colorScheme.error)),
-                  ),
-                 ],
-               ],
-             ),
-             ),
-           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                final validationError = validateCardUid(uidController.text);
-                if (validationError != null) {
-                  setState(() => error = validationError);
-                  return;
-                }
-                try {
-                  await ref.read(adminClientProvider).createCard(
-                        widget.userId,
-                        normalizeCardUid(uidController.text),
-                      );
-                  if (dialogContext.mounted) {
-                    Navigator.of(dialogContext).pop(true);
-                  }
-                } catch (e) {
-                  setState(() => error = adminErrorMessage(e));
-                }
-              },
-              child: const Text('Add card'),
-            ),
-          ],
-        ),
-      ),
+      builder: (dialogContext) => AddCardDialog(userId: widget.userId),
     );
-    uidController.dispose();
     if (added == true) _refreshAll();
   }
 
