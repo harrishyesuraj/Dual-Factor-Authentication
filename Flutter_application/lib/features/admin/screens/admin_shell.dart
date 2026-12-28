@@ -9,6 +9,7 @@ const _destinations = [
   (path: '/admin/users', icon: Icons.people, label: 'Users'),
   (path: '/admin/devices', icon: Icons.door_front_door, label: 'Devices'),
   (path: '/admin/logs', icon: Icons.fact_check, label: 'Logs'),
+  (path: '/admin/maintenance', icon: Icons.build, label: 'Maintenance'),
 ];
 
 int _indexForLocation(String location) {

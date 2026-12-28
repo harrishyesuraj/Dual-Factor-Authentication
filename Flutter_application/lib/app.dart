@@ -8,6 +8,7 @@ import 'features/admin/admin_providers.dart';
 import 'features/admin/enrollment_controller.dart';
 import 'features/admin/screens/admin_login_screen.dart';
 import 'features/admin/screens/admin_shell.dart';
+import 'features/admin/screens/maintenance_screen.dart';
 import 'features/admin/screens/devices_screen.dart';
 import 'features/admin/screens/face_enroll_screen.dart';
 import 'features/admin/screens/logs_screen.dart';
@@ -146,6 +147,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               path: '/admin/devices',
               builder: (_, _) => const DevicesScreen()),
           GoRoute(path: '/admin/logs', builder: (_, _) => const LogsScreen()),
+GoRoute(path: '/admin/maintenance', builder: (_, _) => const MaintenanceScreen()),
         ],
       ),
     ],
