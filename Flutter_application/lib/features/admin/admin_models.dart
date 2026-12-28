@@ -325,3 +325,46 @@ class FaceDeleteResult {
         deleted: j['deleted'] == true,
       );
 }
+
+class ResetResult {
+  const ResetResult({
+    required this.deletedUsers,
+    required this.deletedCards,
+    required this.deletedFaceTemplates,
+    required this.deletedAuthAttempts,
+    required this.deletedAccessLogs,
+    required this.deletedDevices,
+    required this.keptAdmins,
+  });
+  final int deletedUsers;
+  final int deletedCards;
+  final int deletedFaceTemplates;
+  final int deletedAuthAttempts;
+  final int deletedAccessLogs;
+  final int deletedDevices;
+  final int keptAdmins;
+
+  int get totalDeleted =>
+      deletedUsers +
+      deletedCards +
+      deletedFaceTemplates +
+      deletedAuthAttempts +
+      deletedAccessLogs +
+      deletedDevices;
+
+  factory ResetResult.fromJson(Map<String, dynamic> j) {
+    final deleted = j['deleted'];
+    if (deleted is! Map<String, dynamic>) {
+      throw const ParseFailure('Missing "deleted" in reset response');
+    }
+    return ResetResult(
+      deletedUsers: _reqInt(deleted, 'users'),
+      deletedCards: _reqInt(deleted, 'cards'),
+      deletedFaceTemplates: _reqInt(deleted, 'face_templates'),
+      deletedAuthAttempts: _reqInt(deleted, 'auth_attempts'),
+      deletedAccessLogs: _reqInt(deleted, 'access_logs'),
+      deletedDevices: _reqInt(deleted, 'devices'),
+      keptAdmins: _reqInt(j, 'kept_admins'),
+    );
+  }
+}

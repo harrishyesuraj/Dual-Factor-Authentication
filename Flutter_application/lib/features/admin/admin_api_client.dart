@@ -284,6 +284,25 @@ class AdminApiClient {
     );
   }
 
+  Future<ResetResult> resetAdmin({
+    required String confirmPhrase,
+    required String password,
+    required bool wipeLogs,
+    required bool wipeDevices,
+  }) => _call(
+        () => _dio.post<dynamic>(
+          _url('/api/admin/reset'),
+          options: _authOptions(),
+          data: {
+            'confirm_phrase': confirmPhrase,
+            'password': password,
+            'wipe_logs': wipeLogs,
+            'wipe_devices': wipeDevices,
+          },
+        ),
+        ResetResult.fromJson,
+      );
+
   // ---- logs ---------------------------------------------------------
 
   Future<LogPage> listLogs({
